@@ -306,7 +306,7 @@ html.rm .intro .hero *{opacity:1!important}
 :root[data-theme="dark"] body{background:var(--bg)}
 .hero{background:none!important;-webkit-mask-image:none;mask-image:none;border-bottom:1px solid var(--line)}
 .hero::after{display:none}
-#ev{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;will-change:transform}
+#ev{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
 .hero-in{padding-top:var(--s7);padding-bottom:var(--s8)}
 .hero .holo{all:unset}
 .eyebrow,.facts dt,.count h3,.tier-card .tier-kind,.contract h2{font-family:var(--mono);font-weight:500;letter-spacing:.12em}
@@ -324,3 +324,14 @@ html.rm .intro .hero *{opacity:1!important}
 .contract{border:1px solid var(--text);background:var(--surface)}
 .top{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--bg)}
 .iw{display:inline-block}
+
+/* v5: the hero is always night-sky dark (also in the light theme); it re-declares the dark tokens so text and buttons use the dark-mode styles */
+.hero{--bg:#05070b;--bg-rgb:5,7,11;--text:#f2f4f8;--muted:#b4bcc9;--line:#242b37;--accent:#f2f4f8;--focus:#f2f4f8;--on-accent:#0b0d12;--cy:#ffffff;
+  background:#05070b!important;color:#f2f4f8;color-scheme:dark;border-bottom-color:#242b37}
+.hero .eyebrow{color:#b4bcc9}
+.hero h1,.hero .lede{color:#f2f4f8}
+.hero .btn{background:#f2f4f8;color:#05070b;border-color:#f2f4f8}
+.hero .btn:hover{background:transparent;color:#f2f4f8}
+.hero .btn.ghost{background:transparent;color:#f2f4f8;border-color:#f2f4f8}
+.hero .btn.ghost:hover{background:#f2f4f8;color:#05070b}
+.hero a:focus-visible,.hero .btn:focus-visible{outline:3px solid #f2f4f8;outline-offset:2px}
