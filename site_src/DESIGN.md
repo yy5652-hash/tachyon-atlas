@@ -1,6 +1,6 @@
 # Design direction: 02 TOPOLOGY
 
-Clean sans-serif, laser / holographic ripple material, a scroll-driven vortex as the single signature motion, cool colour. One style for the whole site; nothing here is copied from another site (layout, wording and artwork are original: system fonts, inline SVG icons, our own GLSL shader and generated star tiles).
+Clean sans-serif, laser / holographic ripple material, a scroll-driven vortex as the single signature motion, cool colour. (v4b: the holographic rings were dropped; the look is now an instrument readout: monochrome, hairlines, square corners.) One style for the whole site; nothing here is copied from another site (layout, wording and artwork are original: system fonts, inline SVG icons, our own GLSL shader and generated star tiles).
 
 ## Principles
 1. **Restraint.** One signature motion (the vortex in the home hero). Everything else is short (<= 600 ms), subtle and purposeful.
@@ -41,7 +41,7 @@ Text and links are near-black / near-white ink; the only colour accent is the ho
 | `--holo-text` (the one hero word) | #7a3fd6, #c0178f, #a35f00 | #c3a8ff, #ff7fd6, #ffc857 |
 | `--ok` / `--warn` / `--bad` | #0b6b3a / #7a4a00 / #9b1c31 | #6fdc9c / #f0c470 / #ff8fa3 |
 
-Rules: no blue body or link text anywhere. Links are ink with a 1.5px underline (gradient underline on hover). The gradient appears only on: primary button fill, active-nav underline, hover underlines, card/tile hover borders, difficulty meter, the hero laser line and one hero word. Status and tier colours are small dots and borders; their labels stay ink. Ink on the gradient and on both backgrounds is at least 4.5:1; focus ring is 3px ink.
+Rules (v4b supersedes the gradient parts): no blue body or link text anywhere; `--holo` is now a single flat accent (cold cyan `--cy` #0791b3, white in dark mode), used only for the hero hairline, the active-nav underline and hover underlines. No glossy gradients, glows or shadows. Radius is 2px everywhere (`--r`), status dots are squares. Primary button is solid ink. HUD/eyebrow/label type is JetBrains Mono. (Older gradient rows above are historical.) Links are ink with a 1.5px underline (gradient underline on hover). The gradient appears only on: primary button fill, active-nav underline, hover underlines, card/tile hover borders, difficulty meter, the hero laser line and one hero word. Status and tier colours are small dots and borders; their labels stay ink. Ink on the gradient and on both backgrounds is at least 4.5:1; focus ring is 3px ink.
 
 ## Status and tier language
 - **Status** = dot + label, colour from `--st` (open cyan, claimed amber, verified/solved green, disproved rose). Cards get a 3px edge in the status colour.
@@ -62,7 +62,7 @@ Rules: no blue body or link text anywhere. Links are ink with a 1.5px underline 
 Home: hero, at-a-glance tiles, easiest open, hardest, recently updated, tier explainer, browse, steps. List: glass filter bar over a card grid (1/2/3 columns). Problem: title and contract first; from 960px a sticky side panel (status, tier, difficulty, points, dates, prize, copy-prompt) beside the statement.
 
 ## Libraries (pinned, SRI)
-GSAP 3.12.5 + ScrollTrigger 3.12.5 (cdnjs, home only), Lenis 1.1.13 (jsDelivr), Three.js 0.159.0 ES-module build (`three.module.min.js`, jsDelivr, loaded by `import('three')` through an import map with SRI, home only, never loaded under reduced motion or on WebGL failure). KaTeX 0.16.9 on problem pages as before.
+GSAP 3.12.5 (cdnjs, home only), Lenis 1.1.13 (jsDelivr), KaTeX 0.16.9 on problem pages. No WebGL or Three.js.
 
 ## Update 2026-11-30
 - Vortex shader: thin-film ramp (cyan, violet, magenta, gold) shifting with angle and radius, soft ring glow, per-channel radial offset (chromatic edge, off on phones), faint laser scan line. Light mode uses saturated inks on normal blending; dark mode uses low-alpha premultiplied output (additive look). A hero scrim keeps the headline readable.
@@ -78,3 +78,8 @@ GSAP 3.12.5 + ScrollTrigger 3.12.5 (cdnjs, home only), Lenis 1.1.13 (jsDelivr), 
 ## Update 2026-11-30 (v4: ink type, opening sequence)
 - Colour system above replaces the cyan/violet text colours.
 - **Intro (home, once per session, 1.9 s):** an inline script adds `html.intro` only when motion is on and `sessionStorage.ta_intro` is unset. GSAP timeline: eyebrow, headline words rise from blur with a brightness flash (90 ms stagger), the holo word sweeps its gradient, then lede and buttons fade up. In parallel the shader uniform `uIg` runs 0 to 1: the whole figure starts collapsed as a bright point (twist 0.9 rad), a laser flash and horizontal streak, a chromatic shockwave ring and radial tachyon streaks (72, or 26 on phones), then settles into the scroll state. Click, key, wheel, touch or scroll jumps to the end state; a 3 s wall-clock guard does the same. Nothing is ever disabled (links work throughout); CSS reveals everything after 1.4 s if JS stalls; no JS or reduced motion: no intro, final state. `?intro=0` skips it.
+
+## Update 2026-11-30 (v4b: event display, no rings)
+- The WebGL vortex, Three.js, the import map and the 2D vortex fallback are removed. The home hero is `#ev`, a Canvas 2D "particle detector event display" (home.js): a fine 32px grid, axes with ticks through one collision vertex, 16 tracks (about 60% near-straight high-momentum, the rest gently curved) with hit ticks, radial calorimeter tick marks (dashes, not a ring), deposit bars, and mono labels (EVT 0040, TRK nn p GeV, V0 coordinates, B, scale). Deterministic (seeded), devicePixelRatio-aware, 1px hairlines; faded under the headline column (top fade on narrow screens).
+- Intro (1.5 s, once per session): vertex flash (cross, accent), tracks advance at constant speed with a bright head, hits and calorimeter ticks appear, labels type in, while the headline words rise and lede/buttons fade up. Then the scene is still. Skip on click/key/wheel/touch/scroll; 2.5 s guard; `?intro=0` skips; reduced motion draws the finished scene once, no parallax. Only motion after the intro: a very slow scroll parallax (6%).
+- Libraries on home: GSAP only (ScrollTrigger and Three.js no longer loaded).

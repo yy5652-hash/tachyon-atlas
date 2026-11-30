@@ -167,8 +167,7 @@ THEME_JS = ("try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')
 INTRO_PRE = ("try{var d=document.documentElement;if(!window.__reduce&&!d.classList.contains('rm')&&!sessionStorage.getItem('ta_intro')"
              "&&!/[?&]intro=0/.test(location.search))d.classList.add('intro')}catch(e){}")
 
-# Pinned motion libraries (exact versions, SRI). Three.js (ES module build, no r150+ deprecation warning)
-# is loaded lazily by home.js through the import map below, on the home page only.
+# Pinned motion libraries (exact versions, SRI). The home hero is a plain Canvas 2D event display (no WebGL).
 LIBS = {
     "gsap": ("https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js",
              "sha384-g4NTh/Iv5PPU4xPyhEWqPcwtNXOvdaDI8LLnyYfyNZOjKJeYQyjzQ9X5275eBjpt"),
@@ -177,11 +176,6 @@ LIBS = {
     "lenis": ("https://cdn.jsdelivr.net/npm/lenis@1.1.13/dist/lenis.min.js",
               "sha384-B2WBjDzEjJpYvhmi2UyEn7rektqkf5suS6sNoyyrf0EBAwBHdkiXxIlU0V5Ru2ed"),
 }
-THREE_URL = "https://cdn.jsdelivr.net/npm/three@0.159.0/build/three.module.min.js"
-THREE_SRI = "sha384-6GiIBB098iI64B5bYvBlDLuQzf3Cze0qcTMo30DSE4Z461PTxUq8y2psaH7CwJfW"
-IMPORTMAP = ('<script type="importmap">{"imports":{"three":"%s"},"integrity":{"%s":"%s"}}</script>'
-             % (THREE_URL, THREE_URL, THREE_SRI))
-
 
 def lib_tag(k):
     u, h = LIBS[k]
@@ -234,10 +228,10 @@ def layout(title, body, depth=0, active="", math=False, scripts=(), desc="", lib
 <title>{E(full_title)}</title>
 <meta name="description" content="{E(desc or CFG['tagline'])}">
 <meta name="color-scheme" content="light dark">{seo}
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238b6bff' stroke-width='1.6' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='2.2'/%3E%3Cpath d='M12 7.2a4.8 4.8 0 1 1-4.8 4.8'/%3E%3Cpath d='M12 2.6a9.4 9.4 0 1 1-9.4 9.4' opacity='.6'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230b0d12' stroke-width='1.6' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='2.2'/%3E%3Cpath d='M12 7.2a4.8 4.8 0 1 1-4.8 4.8'/%3E%3Cpath d='M12 2.6a9.4 9.4 0 1 1-9.4 9.4' opacity='.6'/%3E%3C/svg%3E">
 <meta name="theme-color" content="#050c13" media="(prefers-color-scheme: dark)"><meta name="theme-color" content="#f2f7fa" media="(prefers-color-scheme: light)">
 <script>{THEME_JS}</script>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&display=swap">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&family=JetBrains+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="{r}assets/style.css">{math_head}{head_extra}
 </head><body>
 {SPRITE}
@@ -325,10 +319,10 @@ def page_home(ps):
         return (f'<section class="band"><div class="band-h"><h2>{title}</h2>'
                 f'<a class="more" href="{more}">See all {icon("arrow")}</a></div>{lst(xs)}</section>')
     body = f"""<script>{INTRO_PRE}</script>
-<section class="hero" id="hero"><div class="hero-gl" id="hero-gl" aria-hidden="true"></div><canvas id="vortex" aria-hidden="true"></canvas>
+<section class="hero" id="hero"><canvas id="ev" aria-hidden="true"></canvas>
 <div class="wrap hero-in" id="hero-in">
 <p class="eyebrow">{len(ps)} problems</p>
-<h1>Physics problems, settled by <span class="holo">checks.</span></h1>
+<h1>Physics problems, settled by checks.</h1>
 <span class="laser" aria-hidden="true"></span>
 <p class="lede">Pick one. Deliver what its contract asks.</p>
 <p class="cta"><a class="btn" href="list.html">Browse problems</a> <a class="btn ghost" href="how-it-works.html">How it works</a></p>
@@ -347,7 +341,7 @@ def page_home(ps):
 <li class="rv"><b>Solve</b> it, by hand or with an agent.</li>
 <li class="rv"><b>Submit</b> a pull request. Checks decide.</li></ol></section>
 </div>"""
-    return layout("", body, 0, "index.html", scripts=("home.js",), libs=("gsap", "st"), head_extra=IMPORTMAP)
+    return layout("", body, 0, "index.html", scripts=("home.js",), libs=("gsap",))
 
 
 def page_list(ps):

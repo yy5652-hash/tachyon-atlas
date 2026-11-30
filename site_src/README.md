@@ -40,6 +40,6 @@ current tree under that identity (dry run); `--push` really creates the branch, 
 - Contributor Markdown cannot inject raw HTML; unsafe link schemes are neutralised.
 - Design direction, tokens and motion rules: `site_src/DESIGN.md` (02 TOPOLOGY).
 - Motion stack (pinned, SRI, see `LIBS` in build.py): GSAP + ScrollTrigger 3.12.5 (home only), Lenis 1.1.13 (fine-pointer desktop only), Three.js 0.159.0 (home hero only, loaded lazily after first paint).
-- Home hero vortex: WebGL shader (`home.js`), falls back to the 2D canvas (`vortex.js`) then a static gradient. Under `prefers-reduced-motion` there is no WebGL, no Lenis, no reveals and no count-up; everything renders and works without JS.
+- Home hero: Canvas 2D particle-detector event display (`home.js`), crisp monochrome, still after a ~1.5 s intro (none under reduced motion).
 - To update a pinned library: change its URL in `LIBS` and `home.js`, recompute the SRI hash (`openssl dgst -sha384 -binary FILE | openssl base64 -A`).
 - Assets live in `site_src/static/`. `site/` and `site_samples/` are generated; do not edit.
