@@ -20,6 +20,7 @@ if "--base" in args:
 EXT = "--external" in args
 pos = [a for i, a in enumerate(args) if not a.startswith("--") and not (i and args[i-1] == "--base")]
 root = Path(pos[0] if pos else Path(__file__).resolve().parent.parent / "site")
+PUBPATH = urlparse(json.loads((Path(__file__).parent / "config.json").read_text())["base_url"]).path
 VOID = {"meta","link","br","img","input","hr","source"}
 
 class P(HTMLParser):
@@ -98,7 +99,10 @@ for f,p in pages.items():
         u=urlparse(l)
         if u.scheme in ("http","https","mailto","data"): continue
         n+=1
-        target = f if not u.path else (f.parent/unquote(u.path)).resolve()
+        if u.path.startswith(PUBPATH):      # root-relative link under the public base path (404.html)
+            target = (root/unquote(u.path[len(PUBPATH):])).resolve()
+        else:
+            target = f if not u.path else (f.parent/unquote(u.path)).resolve()
         if not target.exists(): errs.append(f"{f.relative_to(root)}: broken link {l}"); continue
         if u.fragment and target.suffix==".html":
             ids = pages[target].ids if target in pages else P().ids

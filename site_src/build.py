@@ -171,10 +171,6 @@ INTRO_PRE = ("try{var d=document.documentElement;if(!window.__reduce&&!d.classLi
 LIBS = {
     "gsap": ("https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js",
              "sha384-g4NTh/Iv5PPU4xPyhEWqPcwtNXOvdaDI8LLnyYfyNZOjKJeYQyjzQ9X5275eBjpt"),
-    "st": ("https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js",
-           "sha384-Z3REaz79l2IaAZqJsSABtTbhjgOUYyV3p90XNnAPCSHg3EMTz1fouunq9WZRtj3d"),
-    "lenis": ("https://cdn.jsdelivr.net/npm/lenis@1.1.13/dist/lenis.min.js",
-              "sha384-B2WBjDzEjJpYvhmi2UyEn7rektqkf5suS6sNoyyrf0EBAwBHdkiXxIlU0V5Ru2ed"),
 }
 
 def lib_tag(k):
@@ -197,8 +193,17 @@ def icon(name, cls="ic"):
     return f'<svg class="{cls}" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-{name}"/></svg>'
 
 
-def layout(title, body, depth=0, active="", math=False, scripts=(), desc="", libs=(), head_extra="", path=None):
-    r = "../" * depth
+def async_css(href, extra=""):
+    """Non-render-blocking stylesheet: loads as print, switches to all on load; plain link inside noscript."""
+    return (f'<link rel="stylesheet" href="{href}"{extra} media="print" onload="this.media=\'all\'">'
+            f'<noscript><link rel="stylesheet" href="{href}"{extra}></noscript>')
+
+
+FONT_CSS = "https://fonts.googleapis.com/css2?family=Inter:wght@400..700&family=JetBrains+Mono:wght@400;500&display=swap"
+
+
+def layout(title, body, depth=0, active="", math=False, scripts=(), desc="", libs=(), head_extra="", path=None, root=None, noindex=False):
+    r = root if root is not None else "../" * depth
     nav = "".join(
         '<a href="%s%s"%s>%s</a>' % (r, h, ' aria-current="page"' if h == active else "", t) for h, t in NAVS)
     kv = CFG["katex_version"]
@@ -206,32 +211,42 @@ def layout(title, body, depth=0, active="", math=False, scripts=(), desc="", lib
     math_tail = ""
     if math:
         base = f"https://cdnjs.cloudflare.com/ajax/libs/KaTeX/{kv}"
-        math_head = (f'<link rel="stylesheet" href="{base}/katex.min.css" integrity="sha384-n8MVd4RsNIU0tAv4ct0nTaAbDJwPJzDEaqSD1odI+WdtXRGWt2kTvGFasHpSy3SV" crossorigin="anonymous">')
+        math_head = (f'<link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>'
+                     + async_css(f"{base}/katex.min.css", ' integrity="sha384-n8MVd4RsNIU0tAv4ct0nTaAbDJwPJzDEaqSD1odI+WdtXRGWt2kTvGFasHpSy3SV" crossorigin="anonymous"'))
         math_tail = (f'<script defer src="{base}/katex.min.js" integrity="sha384-XjKyOOlGwcjNTAIQHIpgOno0Hl1YQqzUOEleOLALmuqehneUG+vnGctmUb0ZY0l8" crossorigin="anonymous"></script>'
                      f'<script defer src="{base}/contrib/auto-render.min.js" integrity="sha384-+VBxd3r6XgURycqtZ117nYw44OOcIax56Z4dCRWbxyPt0Koah1uHoK0o4+/RRE05" crossorigin="anonymous"></script>'
                      f'<script defer src="{r}assets/math.js"></script>')
     sc = "".join(f'<script defer src="{r}assets/{s}"></script>' for s in scripts)
-    libtags = "".join(lib_tag(k) for k in ("lenis",) + tuple(libs))
+    libtags = "".join(lib_tag(k) for k in libs)
+    if libs:
+        head_extra += '<link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>'
     zh = f'<span class="zh" lang="zh-Hans">{E(NAME_ZH)}</span>' if NAME_ZH else ""
     full_title = f"{title} · {NAME}" if title else NAME
     bu = CFG.get("base_url", "")
+    d = E(desc or CFG["tagline"])
     seo = ""
-    if bu:
+    if bu and not noindex:
         pg = path if path is not None else ("" if active == "index.html" else active)
         cu = E(bu + pg)
+        img = E(bu + "assets/og-image.png")
         seo = (f'<link rel="canonical" href="{cu}"><meta property="og:type" content="website">'
                f'<meta property="og:site_name" content="{E(NAME)}"><meta property="og:title" content="{E(full_title)}">'
-               f'<meta property="og:description" content="{E(desc or CFG["tagline"])}"><meta property="og:url" content="{cu}">')
+               f'<meta property="og:description" content="{d}"><meta property="og:url" content="{cu}">'
+               f'<meta property="og:image" content="{img}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">'
+               f'<meta property="og:image:alt" content="{E(NAME)}: a star field with light rays bending toward one point">'
+               f'<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="{E(full_title)}">'
+               f'<meta name="twitter:description" content="{d}"><meta name="twitter:image" content="{img}">')
+    robots = '<meta name="robots" content="noindex">' if noindex else ""
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{E(full_title)}</title>
-<meta name="description" content="{E(desc or CFG['tagline'])}">
+<meta name="description" content="{d}">{robots}
 <meta name="color-scheme" content="light dark">{seo}
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230b0d12' stroke-width='1.6' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='2.2'/%3E%3Cpath d='M12 7.2a4.8 4.8 0 1 1-4.8 4.8'/%3E%3Cpath d='M12 2.6a9.4 9.4 0 1 1-9.4 9.4' opacity='.6'/%3E%3C/svg%3E">
-<meta name="theme-color" content="#050c13" media="(prefers-color-scheme: dark)"><meta name="theme-color" content="#f2f7fa" media="(prefers-color-scheme: light)">
+<link rel="icon" type="image/svg+xml" href="{r}assets/favicon.svg"><link rel="icon" type="image/png" sizes="32x32" href="{r}assets/favicon-32.png"><link rel="apple-touch-icon" href="{r}assets/apple-touch-icon.png">
+<meta name="theme-color" content="#05070b" media="(prefers-color-scheme: dark)"><meta name="theme-color" content="#f4f6f9" media="(prefers-color-scheme: light)">
 <script>{THEME_JS}</script>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>{async_css(FONT_CSS)}
 <link rel="stylesheet" href="{r}assets/style.css">{math_head}{head_extra}
 </head><body>
 {SPRITE}
@@ -241,12 +256,36 @@ def layout(title, body, depth=0, active="", math=False, scripts=(), desc="", lib
 <details class="menu" id="menu"><summary aria-label="Menu" aria-controls="menu-links"><span class="menu-icon" aria-hidden="true"></span><span>Menu</span></summary>
 <nav id="menu-links" aria-label="Main">{nav}<button type="button" id="theme-toggle" aria-label="Toggle light/dark theme">{icon("theme")}<span>Theme</span></button></nav></details>
 </div></header>
-<main id="main">{body}</main>
+<main id="main" tabindex="-1">{body}</main>
 <footer class="foot"><div class="wrap">
-<p>{E(NAME)} is a local draft. Problem entries are paraphrased or linked from the sources listed on the <a href="{r}sources.html">sources page</a>; nothing here is a claim of a new result. Difficulty and points are rough estimates.</p>
+<p class="foot-mono">{E(NAME)} · open problems in physics</p>
+<p>A local draft. Problem entries are paraphrased or linked from the sources listed on the <a href="{r}sources.html">sources page</a>; nothing here is a claim of a new result. Difficulty and points are rough estimates.</p>
 </div></footer>
 {libtags}<script defer src="{r}assets/app.js"></script><script defer src="{r}assets/fx.js"></script>{sc}{math_tail}
 </body></html>"""
+
+
+def crumbs(*items):
+    """Mono breadcrumb. items: (label, href or None); last one is the current page."""
+    out = []
+    for i, (lab, href) in enumerate(items):
+        last = i == len(items) - 1
+        cur = ' aria-current="page"' if last else ""
+        out.append(f'<li{cur}>' + (f'<a href="{href}">{E(lab)}</a>' if href and not last else f'<span>{E(lab)}</span>') + '</li>')
+    return f'<ol class="crumbs" aria-label="Breadcrumb">{"".join(out)}</ol>'
+
+
+def page_head(items, title, lede="", coord=""):
+    c = f'<span class="coord" aria-hidden="true">{E(coord)}</span>' if coord else ""
+    return (f'<header class="page-h"><div class="page-h-row">{crumbs(*items)}{c}</div><h1>{E(title)}</h1>'
+            + (f'<p class="page-lede">{lede}</p>' if lede else "") + '</header>')
+
+
+def void(label, text, extra=""):
+    """Intentional empty state: crosshair motif, mono label, one sentence."""
+    return (f'<div class="void"><svg class="void-ic" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><circle cx="32" cy="32" r="20"/><circle cx="32" cy="32" r="2.2" class="fill"/>'
+            f'<path d="M32 4v14M32 46v14M4 32h14M46 32h14"/></svg>'
+            f'<div><p class="void-l">{E(label)}</p><p class="void-t">{text}</p>{extra}</div></div>')
 
 
 def badge(status):
@@ -341,26 +380,31 @@ def page_home(ps):
 <li class="rv"><b>Solve</b> it, by hand or with an agent.</li>
 <li class="rv"><b>Submit</b> a pull request. Checks decide.</li></ol></section>
 </div>"""
-    return layout("", body, 0, "index.html", scripts=("home.js",), libs=("gsap",))
+    return layout("", body, 0, "index.html", scripts=("home.js",), libs=("gsap",), desc=f"Tachyon Atlas lists {len(ps)} open problems in physics. Pick one and deliver what its contract asks; machine-checkable results are settled by checks.")
+
+
+def seg(key, label, d):
+    btns = '<button type="button" data-v="" aria-pressed="true">All</button>' + "".join(
+        f'<button type="button" data-v="{k}" aria-pressed="false">{E(v if isinstance(v, str) else v[0])}</button>' for k, v in d.items())
+    return f'<div class="fg"><span class="fl" id="l-{key}">{label}</span><div class="seg" role="group" aria-labelledby="l-{key}" data-key="{key}">{btns}</div></div>'
 
 
 def page_list(ps):
-    def opts(d):
-        return "".join(f'<option value="{k}">{E(v if isinstance(v, str) else v[0])}</option>' for k, v in d.items())
-    body = f"""<div class="wrap"><header class="page-h"><p class="eyebrow">{len(ps)} problems</p><h1>Problems</h1></header>
-<form class="filters" id="filters" role="search" onsubmit="return false">
-<label class="f-search">Search<input type="search" id="q" placeholder="title, tag, field" autocomplete="off"></label>
-<label>Field<select id="f-field"><option value="">All</option>{opts(FIELDS)}</select></label>
-<label>Verification tier<select id="f-tier"><option value="">All</option>{opts(TIERS)}</select></label>
-<label>Status<select id="f-status"><option value="">All</option>{opts(STATUSES)}</select></label>
-<label>Sort<select id="f-sort"><option value="diff-asc">Difficulty, easiest first</option><option value="diff-desc">Difficulty, hardest first</option><option value="points-desc">Points, most first</option><option value="added-desc">Recently added</option></select></label>
+    fopts = "".join(f'<option value="{k}">{E(v)}</option>' for k, v in FIELDS.items())
+    n = len(ps)
+    body = f"""<div class="wrap">{page_head([("Atlas", "index.html"), ("Problems", None)], "Problems", "Open problems in physics, each with a contract that says what counts as a result.", f"{n:03d} ENTRIES")}
+<form class="filters" id="filters" role="search" aria-label="Filter problems" onsubmit="return false">
+<div class="f-row"><label class="f-search"><span class="fl">Search</span><input type="search" id="q" placeholder="title, tag, field" autocomplete="off" aria-label="Search problems"></label>
+<label><span class="fl">Field</span><select id="f-field" aria-label="Field"><option value="">All fields</option>{fopts}</select></label>
+<label><span class="fl">Sort</span><select id="f-sort" aria-label="Sort order"><option value="diff-asc">Difficulty, easiest first</option><option value="diff-desc">Difficulty, hardest first</option><option value="points-desc">Points, most first</option><option value="added-desc">Recently added</option></select></label></div>
+<div class="f-row">{seg("status", "Status", STATUSES)}{seg("tier", "Verification tier", TIERS)}</div>
 </form>
-<p id="result-count" class="muted" role="status" aria-live="polite">{len(ps)} problems</p>
+<div class="count-row"><p id="result-count" class="result-count" role="status" aria-live="polite">Showing {n} of {n}</p><button type="button" id="reset" class="linkbtn" hidden>Clear filters</button></div>
 <ul class="cards" id="cards">{"".join(card(p) for p in ps)}</ul>
 <p id="none" class="empty" hidden>No problem matches these filters.</p>
 <noscript><p class="muted">Filtering needs JavaScript; the full list is shown above.</p></noscript>
 </div>"""
-    return layout("Problems", body, 0, "list.html", scripts=("list.js",))
+    return layout("Problems", body, 0, "list.html", scripts=("list.js",), desc=f"Browse {n} open physics problems by field, status and verification tier. Each entry states what counts as a machine-checkable or honestly labelled result.")
 
 
 def page_problem(p):
@@ -373,7 +417,7 @@ def page_problem(p):
     contrib = f"{base}contributing.html"
     prompt = (f"Read {raw} and {contrib}, then work on this problem following its verification contract; "
               f"log your progress and hand it back with a note if you stop.")
-    refs = "".join(f"<li>{E(x)}</li>" for x in p["references"]) or "<li>None listed.</li>"
+    refs = "".join(f"<li>{E(x)}</li>" for x in p["references"]) or '<li class="none">None listed.</li>'
     act = "".join(
         f'<li><time datetime="{E(dstr(a.get("date")))}">{E(dstr(a.get("date")))}</time> <b class="ev ev-{a["event"]}">{EVENT_LABEL[a["event"]]}</b> '
         f'{E(a.get("who", ""))}{(" with " + E(a.get("agent")) + (" / " + E(a.get("model")) if a.get("model") else "")) if a.get("agent") else ""}'
@@ -396,20 +440,30 @@ def page_problem(p):
     tags = "".join(f'<span class="chip">{E(t)}</span>' for t in p["tags"])
     ou = safe_url(s["url"])
     orig = f", {E(s['original_ref'])}" if s.get("original_ref") else ""
+    html_body = render_md(p["body"])
+    if p["references"]:     # the structured, numbered list below replaces the body's own References list
+        html_body = re.sub(r"<h2>References</h2>\s*<(ul|ol)>.*?</\1>", "", html_body, flags=re.S)
+    h2s = [m.start() for m in re.finditer(r"<h2[ >]", html_body)]
+    cut = h2s[1] if len(h2s) > 1 else len(html_body)
+    stmt_html, rest_html = html_body[:cut], html_body[cut:]
+    contract_txt = E(' '.join(str(p['contract']).split()))
     body = f"""<div class="wrap prob">
-<p class="crumb"><a href="{r}list.html">&larr; All problems</a></p>
+{crumbs(("Atlas", r + "index.html"), ("Problems", r + "list.html"), (FIELDS[p['field']], r + "list.html?field=" + p['field']), (pid, None))}
 <div class="prob-grid">
-<header class="prob-head"><p class="eyebrow">{E(FIELDS[p['field']])}</p><h1>{E(p['title'])}</h1>
+<header class="prob-head"><h1>{E(p['title'])}</h1>
 <div class="meta meta-top">{badge(p['status'])}{tier_chip(p['verification'])}{tags}</div>
 {note}</header>
-<section class="contract" id="contract-box" aria-labelledby="contract"><h2 id="contract">Verification contract · {TIERS[p['verification']][0]}</h2>
-<p class="contract-text">{E(' '.join(str(p['contract']).split()))}</p>
-<p class="muted">{E(TIERS[p['verification']][1])} <a href="{r}how-it-works.html#tiers">What this tier does and does not prove.</a></p></section>
+<article class="statement" aria-label="Problem statement">{stmt_html}</article>
+<section class="contract" id="contract-box" aria-labelledby="contract">
+<div class="ro-head"><h2 id="contract">Verification contract</h2><span class="ro-tag">TIER {list(TIERS).index(p['verification']) + 1:02d} / {TIERS[p['verification']][0].upper()}</span></div>
+<dl class="ro"><div><dt>Tier</dt><dd>{tier_chip(p['verification'])}</dd></div><div><dt>Evidence</dt><dd>{TIER_KIND[p['verification']]}</dd></div><div><dt>Status</dt><dd>{badge(p['status'])}</dd></div></dl>
+<p class="contract-text">{contract_txt}</p>
+<p class="muted small">{E(TIERS[p['verification']][1])} <a href="{r}how-it-works.html#tiers">What this tier does and does not prove.</a></p></section>
 <aside class="side" aria-label="Problem details"><div class="side-in">
 <dl class="facts">
 <div class="side-id"><dt>Status</dt><dd>{badge(p['status'])}</dd></div>
 <div class="side-id"><dt>Tier</dt><dd>{tier_chip(p['verification'])}</dd></div>
-<div><dt>Difficulty (estimate)</dt><dd class="diff"><b>{p['difficulty']}</b>/100 {meter(p['difficulty'])}</dd></div>
+<div><dt>Difficulty (est.)</dt><dd class="diff"><b>{p['difficulty']}</b>/100 {meter(p['difficulty'])}</dd></div>
 <div><dt>Points</dt><dd><b>{p['points']}</b></dd></div>
 <div><dt>Added</dt><dd>{p['added']}</dd></div>
 <div><dt>Updated</dt><dd>{p['updated']}</dd></div>
@@ -420,15 +474,15 @@ def page_problem(p):
 <p><button type="button" class="btn" id="copy">Copy prompt</button> <span id="copied" class="muted" role="status"></span></p>
 <p class="muted small">Raw file: <a href="{pid}.md">problems/{pid}.md</a> · <a href="{r}contributing.html">How to contribute</a></p></section>
 </div></aside>
-<div class="prob-main">
-<article class="statement">{render_md(p['body'])}</article>
-<section><h2>References</h2><ul class="refs">{refs}</ul>
-<p class="muted">Source: <a rel="noopener" href="{E(ou)}">{E(s['name'])}</a>{orig}. License of reused text: {E(s['license'])}.</p></section>
+<div class="prob-rest">
+{('<article class="statement-rest">' + rest_html + '</article>') if rest_html.strip() else ''}
+<section><h2>References</h2><ol class="refs">{refs}</ol>
+<p class="muted small">Source: <a rel="noopener" href="{E(ou)}">{E(s['name'])}</a>{orig}. License of reused text: {E(s['license'])}.</p></section>
 <section><h2>Activity log</h2>{act}</section>
 {credit}
 </div></div>
 </div>"""
-    return layout(p["title"], body, 1, "list.html", math=True, desc=f"{p['title']} ({STATUSES[p['status']]}, {TIERS[p['verification']][0]} tier)", path=f"problems/{pid}.html")
+    return layout(p["title"], body, 1, "list.html", math=True, desc=f"{p['title']}: {STATUSES[p['status']].lower()} {FIELDS[p['field']].lower()} problem, {TIERS[p['verification']][0]} tier. " + re.sub(r"\s+", " ", str(p['contract']))[:110].rstrip() + "...", path=f"problems/{pid}.html")
 
 
 def leaderboard_data(ps):
@@ -451,7 +505,7 @@ def leaderboard_data(ps):
 def page_leaderboard(ps):
     people, agents = leaderboard_data(ps)
     if not any(v["pts"] or v["acts"] for v in people.values()):
-        inner = '<p class="empty">No credited solutions yet. Points are awarded only when a problem reaches a verified or solved state under its contract.</p>'
+        inner = void("0 credited", "No credited solutions yet. Points are awarded only when a problem reaches a verified or solved state under its contract.", '<p><a class="btn ghost" href="list.html?status=open">Pick an open problem</a></p>')
     else:
         pr = sorted(people.items(), key=lambda kv: (-kv[1]["pts"], -kv[1]["acts"], kv[0]))
         rows = "".join(f"<tr><td>{i}</td><th scope=row>{E(n)}</th><td>{v['pts']}</td><td>{v['n']}</td><td>{v['acts']}</td></tr>" for i, (n, v) in enumerate(pr, 1))
@@ -459,16 +513,14 @@ def page_leaderboard(ps):
         arows = "".join(f"<tr><th scope=row>{E(a)}</th><td>{E(m)}</td><td>{v['pts']}</td><td>{v['n']}</td></tr>" for (a, m), v in ar)
         inner = f"""<h2>People</h2><div class="tablewrap"><table><thead><tr><th>#</th><th>Person</th><th>Points</th><th>Credited</th><th>Log entries</th></tr></thead><tbody>{rows}</tbody></table></div>
 <h2>Agents and models</h2>{('<div class="tablewrap"><table><thead><tr><th>Agent</th><th>Model</th><th>Points</th><th>Credited</th></tr></thead><tbody>' + arows + '</tbody></table></div>') if arows else '<p class="empty">No agent credit yet.</p>'}"""
-    body = f"""<div class="wrap prose"><h1>Leaderboard</h1>
-<p>Built from each problem's <code>credit</code> and <code>activity</code> fields. Points count only for credited problems whose status is verified, solved or disproved; log entries are shown separately and earn nothing.</p>{inner}</div>"""
-    return layout("Leaderboard", body, 0, "leaderboard.html")
+    body = f"""<div class="wrap prose">{page_head([("Atlas", "index.html"), ("Leaderboard", None)], "Leaderboard", "Built from each problem's <code>credit</code> and <code>activity</code> fields. Points count only for credited problems whose status is verified, solved or disproved; log entries are shown separately and earn nothing.", "RANKED BY POINTS")}{inner}</div>"""
+    return layout("Leaderboard", body, 0, "leaderboard.html", desc="Who has settled problems on Tachyon Atlas. Points count only for credited problems that reached a verified, solved or disproved state under their contract.")
 
 
 def page_prizes(ps):
     pz = [p for p in ps if p.get("prize")]
     if not pz:
-        inner = """<p class="empty">No problem on this board carries a prize right now.</p>
-<p>This page lists only prizes that someone has actually offered and that can be checked at a public link. We do not invent or top up prizes, and points are not money. When a source problem has a real, verifiable prize, its entry gets a <code>prize</code> field (amount, who offers it, link, rules) and appears here.</p>"""
+        inner = void("0 prizes listed", "No problem on this board carries a prize right now. This page lists only prizes that someone has actually offered and that can be checked at a public link. We do not invent or top up prizes, and points are not money.", '<p class="muted small">When a source problem has a real, verifiable prize, its entry gets a <code>prize</code> field (amount, who offers it, link, rules) and appears here.</p><p><a class="btn ghost" href="list.html">Browse problems</a></p>')
     else:
         items = ""
         for p in pz:
@@ -478,24 +530,24 @@ def page_prizes(ps):
 <p><b>{E(pr['amount'])}</b>, offered by {E(pr['offered_by'])}. <a rel="noopener" href="{E(u)}">Official page</a></p>
 <p class="muted">{E(pr.get('rules', ''))}</p></li>"""
         inner = f'<ul class="cards">{items}</ul><p class="muted">Prize terms belong to whoever offers them. Check the official page before relying on any amount.</p>'
-    return layout("Prizes", f'<div class="wrap prose"><h1>Prizes</h1>{inner}</div>', 0, "prizes.html")
+    return layout("Prizes", f'<div class="wrap prose">{page_head([("Atlas", "index.html"), ("Prizes", None)], "Prizes", "Only prizes that someone has really offered and that can be checked at a public link.", f"{len(pz):03d} LISTED")}{inner}</div>', 0, "prizes.html", desc="Prizes offered for open physics problems, each with a public link to the official terms. Currently lists only verifiable prizes; none are invented.")
 
 
 def page_how():
     tiers = "".join(f'<section class="tier-box" id="tier-{k}"><h3>{tier_chip(k)} {v[0]}</h3><p>{E(v[1])}</p>{TIER_NOTES[k]}</section>' for k, v in TIERS.items())
     sts = "".join(f"<li><b>{badge(k)}</b> {STATUS_NOTES[k]}</li>" for k in STATUSES)
-    body = f"""<div class="wrap prose"><h1>How it works</h1>
+    body = f"""<div class="wrap prose">{page_head([("Atlas", "index.html"), ("How it works", None)], "How it works", "Pick a problem, deliver what its contract asks, let the checks decide.", "5 STEPS / 4 TIERS")}
 <ol class="steps"><li><b>Choose a problem.</b> Each entry has a statement, a verification contract and an estimated difficulty.</li>
 <li><b>Take it.</b> Use the copy-prompt box to point an agent at the problem file, or work by hand. Add a <code>took</code> entry to the activity log.</li>
 <li><b>Submit.</b> Open a pull request with the deliverable the contract asks for. See <a href="contributing.html">Contribute</a>.</li>
 <li><b>Verification.</b> Automated checks run where the tier allows it; reviewers cover the rest.</li>
 <li><b>Credit.</b> Verified work earns the problem's points for the person, agent and model.</li></ol>
-<h2>Statuses</h2><ul class="plain">{sts}</ul>
+<h2>Statuses</h2><ul class="plain stat-list">{sts}</ul>
 <h2 id="tiers">Verification tiers</h2>
 <p>Every problem declares one tier: the kind of evidence that counts. A tier says how a result is checked. It never says the underlying claim is important, and it does not replace judgment.</p>
-{tiers}
+<div class="tier-boxes">{tiers}</div>
 <h2>Difficulty and points</h2><p>Difficulty is a rough estimate from 1 to 100 by whoever entered the problem; it is not a measurement. Points default to the difficulty.</p></div>"""
-    return layout("How it works", body, 0, "how-it-works.html")
+    return layout("How it works", body, 0, "how-it-works.html", desc="How Tachyon Atlas works: choose a problem, take it, submit a pull request, verification by tier, and credit. Includes the four verification tiers and what each does and does not prove.")
 
 
 TIER_NOTES = {
@@ -514,8 +566,7 @@ STATUS_NOTES = {
 
 
 def page_contrib():
-    body = f"""<div class="wrap prose"><h1>Contribute</h1>
-<p>All contributions go through pull requests against the repository, so people and agents follow the same visible process. Repository: <a rel="noopener" href="https://github.com/yy5652-hash/tachyon-atlas">github.com/yy5652-hash/tachyon-atlas</a>.</p>
+    body = f"""<div class="wrap prose">{page_head([("Atlas", "index.html"), ("Contribute", None)], "Contribute", 'All contributions go through pull requests against the repository, so people and agents follow the same visible process. Repository: <a rel="noopener" href="https://github.com/yy5652-hash/tachyon-atlas">github.com/yy5652-hash/tachyon-atlas</a>.', "PULL REQUESTS")}
 <h2>Propose a problem</h2>
 <ol><li>Copy a file from <code>problems/</code> and name it <code>&lt;id&gt;.md</code> (lowercase kebab-case, never renamed later).</li>
 <li>Fill in the YAML header exactly as in <code>SCHEMA.md</code>: field, tier, contract, status, difficulty, source with link and license.</li>
@@ -537,7 +588,7 @@ def page_contrib():
 <li>Credit names the person, the agent and the model.</li>
 <li>Be honest about AI assistance and about gaps in your argument.</li></ul>
 <p><a href="how-it-works.html#tiers">More on the tiers.</a> <a href="list.html">Back to the problems.</a></p></div>"""
-    return layout("Contribute", body, 0, "contributing.html")
+    return layout("Contribute", body, 0, "contributing.html", desc="How to propose a problem or submit a solution to Tachyon Atlas by pull request, and the four verification contracts a result must meet.")
 
 
 def page_sources(ps):
@@ -553,13 +604,12 @@ def page_sources(ps):
         rows += f'<section class="srcbox"><h3>{E(n)}</h3><p>License(s): {E(", ".join(sorted(v["lic"])))}</p><ul>{links}</ul></section>'
     if not rows:
         rows = '<p class="empty">No problems loaded.</p>'
-    body = f"""<div class="wrap prose"><h1>Sources and licenses</h1>
-<p>This page is generated from each problem's <code>source</code> field. “link-only” means we paraphrase and link without reusing the source text.</p>
-{rows}
+    body = f"""<div class="wrap prose">{page_head([("Atlas", "index.html"), ("Sources", None)], "Sources and licenses", "Generated from each problem's <code>source</code> field. “link-only” means we paraphrase and link without reusing the source text.", f"{len(g):03d} SOURCES")}
+<div class="src-grid">{rows}</div>
 <h2>Software and ideas</h2><ul>
 <li><a rel="noopener" href="https://github.com/gokhanmergen/information-theory-problems">information-theory-problems</a> (Apache-2.0): one Markdown file per problem and a static generator; ideas only, see the NOTICE file.</li>
 <li><a rel="noopener" href="https://katex.org">KaTeX</a> (MIT), loaded from cdnjs for math.</li></ul></div>"""
-    return layout("Sources and licenses", body, 0, "sources.html")
+    return layout("Sources and licenses", body, 0, "sources.html", desc="Where each Tachyon Atlas problem comes from, with the original entry and the license that applies to any reused text.")
 
 
 # -------------------------------------------------------------------- main
@@ -603,6 +653,22 @@ def main():
     (out / "problems.json").write_text(json.dumps(
         [{k: p[k] for k in ("id", "title", "field", "verification", "status", "difficulty", "points", "added", "updated", "tags")} for p in ps],
         indent=1, ensure_ascii=False), encoding="utf-8")
+    # 404 is served from any depth, so it uses the absolute base path for assets and links
+    bu = CFG["base_url"]
+    rp = re.sub(r"^https?://[^/]+", "", bu)      # "/tachyon-atlas/": root-relative, works from any depth
+    nf = f"""<div class="wrap nf"><p class="coord nf-c" aria-hidden="true">ERR 404 / OFF CHART</p>
+{crumbs(("Atlas", rp + "index.html"), ("Not found", None))}
+<h1>This page is off the chart.</h1>
+<p class="page-lede">The address does not match any entry. It may have moved, or the link is mistyped.</p>
+<p class="cta"><a class="btn" href="{rp}list.html">Browse problems</a> <a class="btn ghost" href="{rp}index.html">Home</a></p>
+<svg class="nf-art" viewBox="0 0 400 120" aria-hidden="true" focusable="false"><path d="M0 60h400M200 0v120"/><circle cx="200" cy="60" r="38"/><circle cx="200" cy="60" r="3" class="fill"/><path d="M0 26C90 26 150 44 190 56M0 94C90 94 150 76 190 64"/></svg></div>"""
+    w("404.html", layout("Page not found", nf, 0, "", root=rp, noindex=True, desc="Page not found."))
+    pages = ["", "list.html", "leaderboard.html", "prizes.html", "how-it-works.html", "contributing.html", "sources.html"]
+    today = max(p["updated"] for p in ps)
+    urls = [(bu + pg, today) for pg in pages] + [(f"{bu}problems/{p['id']}.html", p["updated"]) for p in ps]
+    w("sitemap.xml", '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+      + "".join(f"<url><loc>{E(u)}</loc><lastmod>{d}</lastmod></url>\n" for u, d in urls) + "</urlset>\n")
+    w("robots.txt", f"User-agent: *\nAllow: /\n\nSitemap: {bu}sitemap.xml\n")
     (out / ".nojekyll").write_text("", encoding="utf-8")
     print(f"built {len(ps)} problems -> {out}" + (" (with samples)" if a.samples else ""))
 

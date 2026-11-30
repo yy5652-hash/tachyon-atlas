@@ -130,7 +130,7 @@
     var ta=clamp((t-.78)/.22,0,1);
     function lab(txt,y0,al){var c=Math.round(txt.length*ta);if(c<=0)return;ctx.fillStyle=ink(al);ctx.font='400 '+(small?10:11)+'px '+MONO;ctx.textAlign='right';ctx.textBaseline='alphabetic';ctx.fillText(txt.slice(0,c),W-16,y0);}
     if(!small){lab('θ_E = 1.2″',28,.8);lab('α = 4GM/c²b',44,.65);lab('z = 0.83',60,.65);}
-    else{var y1=ly+3.4*E;lab('θ_E = 1.2″',y1,.75);lab('z = 0.83',y1+15,.6);}
+    /* phones: no labels (they collide with the stat tiles and are too small to read) */
     /* soften the scene under the text column */
     ctx.globalCompositeOperation='destination-out';
     var gg=small?ctx.createLinearGradient(0,0,0,H*.5):ctx.createLinearGradient(0,0,W*.56,0);
@@ -174,13 +174,13 @@
     oc.style.cssText='position:fixed;left:0;top:0;width:100%;height:100%;z-index:30;pointer-events:none';
     document.body.appendChild(oc);
     var o2=oc.getContext('2d'),sc=document.createElement('canvas'),s2=sc.getContext('2d');
-    var VW=innerWidth||root.clientWidth||1,VH=innerHeight||root.clientHeight||1,od=Math.min(window.devicePixelRatio||1,VW<900?1.5:2),dk=isDark();
+    var VW=innerWidth||root.clientWidth||1,VH=innerHeight||root.clientHeight||1,od=Math.min(window.devicePixelRatio||1,VW<900?1.25:2),dk=isDark();
     oc.style.width=VW+'px';oc.style.height=VH+'px';
     oc.width=sc.width=Math.max(2,Math.round(VW*od));oc.height=sc.height=Math.max(2,Math.round(VH*od));
     var bgc=getComputedStyle(document.body).backgroundColor||(dk?'#05070b':'#f4f6f9');
     var IK=dk?[242,246,252]:[22,30,42];
     function ik(a){return 'rgba('+IK[0]+','+IK[1]+','+IK[2]+','+a.toFixed(3)+')';}
-    var Vx=VW*.47,Vy=VH*.45,dg=Math.hypot(VW,VH),R2=rng(7),NS=VW<700?90:240,K=dg*.26,st2=[],i2;
+    var Vx=VW*.47,Vy=VH*.45,dg=Math.hypot(VW,VH),R2=rng(7),NS=VW<700?44:180,K=dg*.26,st2=[],i2;
     for(i2=0;i2<NS;i2++)st2.push({a:R2()*6.2832,r:.05+Math.pow(R2(),.8)*.95,z:.05+R2()*.95,b:.55+.45*R2()});
     var hr0=hero.getBoundingClientRect().top+scrollY,LV={x:S.lx,y:hr0+S.ly};
     function eio(x){return x<.5?2*x*x:1-Math.pow(-2*x+2,2)/2;}
