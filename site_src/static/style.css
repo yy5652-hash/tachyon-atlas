@@ -296,8 +296,10 @@ html.rm .card:hover{translate:none}
 @media (max-width:430px){.brand .zh{display:none}.brand{font-size:1rem}}
 
 /* intro: hidden states exist only when the inline script in the page added html.intro; a CSS timer reveals everything if JS stalls */
-.intro:not(.intro-go) .hero .eyebrow,.intro:not(.intro-go) .hero h1,.intro:not(.intro-go) .hero .lede,.intro:not(.intro-go) .hero .cta{opacity:0;animation:intro-fail 0s 1.4s forwards}
+.intro:not(.intro-go) .hero .eyebrow,.intro:not(.intro-go) .hero h1,.intro:not(.intro-go) .hero .lede,.intro:not(.intro-go) .hero .cta{opacity:0;animation:intro-fail 0s 2.6s forwards}
 @keyframes intro-fail{to{opacity:1}}
+.intro #ev{opacity:0;animation:intro-fail 0s 2.6s forwards}
+.intro-static *{animation:none!important}
 html.rm .intro .hero *{opacity:1!important}
 
 /* v4b: instrument look. Square corners, hairlines, no glows, no gradients except one thin accent line. */

@@ -164,7 +164,7 @@ THEME_JS = ("try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')
             "window.__reduce=rm;document.documentElement.classList.add(rm?'rm':'fx');")
 
 # Home intro gate: runs before the hero paints. Adds html.intro only when motion is on and the intro has not played this session.
-INTRO_PRE = ("try{var d=document.documentElement;if(!window.__reduce&&!d.classList.contains('rm')&&!sessionStorage.getItem('ta_intro')"
+INTRO_PRE = ("try{var d=document.documentElement;if(!window.__reduce&&!d.classList.contains('rm')&&(!sessionStorage.getItem('ta_intro')||/[?&]intro(=1|T=)/.test(location.search))"
              "&&!/[?&]intro=0/.test(location.search))d.classList.add('intro')}catch(e){}")
 
 # Pinned motion libraries (exact versions, SRI). The home hero is a plain Canvas 2D event display (no WebGL).
