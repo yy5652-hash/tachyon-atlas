@@ -26,19 +26,22 @@ Eyebrows: uppercase, 0.16em tracking. Numerals: `tabular-nums`.
 ## Spacing and shape
 4-point scale `--s1..--s8` = 4, 8, 12, 16, 24, 32, 48, 80 px. Wrapper max 70rem, 16px gutters (24px from 640px). Radius 14px cards, 999px chips and buttons. Hairlines 1px; no heavy shadows (light) or glow (dark, `rgba(var(--vx), .18)`).
 
-## Colour tokens
-| Token | Light | Dark "deep space" |
+## Colour tokens (v4: no blue text)
+Text and links are near-black / near-white ink; the only colour accent is the holographic gradient.
+| Token | Light | Dark |
 |---|---|---|
-| `--bg` | #f2f7fa | #03070d (plus indigo/cyan nebula gradients and two tiled star layers) |
-| `--surface` | #ffffff | #0a1520 |
-| `--text` | #0a1822 | #e8f3f9 |
-| `--muted` | #47606f | #9db6c6 |
-| `--line` | #c6d6e0 | #1b3245 |
-| `--accent` | #05627d | #62d3f2 |
-| `--accent2` | #4a3fc9 | #a69bff |
+| `--bg` | #f4f6f9 | #05070b (plus faint nebula glows and two star layers) |
+| `--surface` | #ffffff | #0b0f15 |
+| `--text` / `--accent` / `--focus` | #0b0d12 | #f2f4f8 |
+| `--muted` | #454c5a | #b4bcc9 |
+| `--line` | #cdd3dc | #242b37 |
+| `--on-accent` (text on the gradient) | #0b0d12 | #0b0d12 |
+| `--hue` (open-status dot only) | #12b5da | #4fd8ff |
+| `--holo` (fills, borders, underlines) | cyan #2fd8ff, violet #8b6bff, magenta #ff4fc8, gold #ffc857 | same |
+| `--holo-text` (the one hero word) | #7a3fd6, #c0178f, #a35f00 | #c3a8ff, #ff7fd6, #ffc857 |
 | `--ok` / `--warn` / `--bad` | #0b6b3a / #7a4a00 / #9b1c31 | #6fdc9c / #f0c470 / #ff8fa3 |
 
-Text/background pairs are at least 4.5:1 (AA); focus ring 3px `--accent2` with 2px offset. `--vx` is the ripple colour as `r,g,b`.
+Rules: no blue body or link text anywhere. Links are ink with a 1.5px underline (gradient underline on hover). The gradient appears only on: primary button fill, active-nav underline, hover underlines, card/tile hover borders, difficulty meter, the hero laser line and one hero word. Status and tier colours are small dots and borders; their labels stay ink. Ink on the gradient and on both backgrounds is at least 4.5:1; focus ring is 3px ink.
 
 ## Status and tier language
 - **Status** = dot + label, colour from `--st` (open cyan, claimed amber, verified/solved green, disproved rose). Cards get a 3px edge in the status colour.
@@ -71,3 +74,7 @@ GSAP 3.12.5 + ScrollTrigger 3.12.5 (cdnjs, home only), Lenis 1.1.13 (jsDelivr), 
 ## Update 2026-11-30 (v3: less text, stronger type)
 - Home copy cut by more than half. Hero: "Physics problems, settled by checks." plus "Pick one. Deliver what its contract asks.", two buttons. Stat tiles are number plus one word; tier cards carry one line each (details on how-it-works.html); steps are three short lines.
 - Type system above applies site-wide. Text colours darkened (light) / brightened (dark) for contrast; hero scrim strengthened in both themes.
+
+## Update 2026-11-30 (v4: ink type, opening sequence)
+- Colour system above replaces the cyan/violet text colours.
+- **Intro (home, once per session, 1.9 s):** an inline script adds `html.intro` only when motion is on and `sessionStorage.ta_intro` is unset. GSAP timeline: eyebrow, headline words rise from blur with a brightness flash (90 ms stagger), the holo word sweeps its gradient, then lede and buttons fade up. In parallel the shader uniform `uIg` runs 0 to 1: the whole figure starts collapsed as a bright point (twist 0.9 rad), a laser flash and horizontal streak, a chromatic shockwave ring and radial tachyon streaks (72, or 26 on phones), then settles into the scroll state. Click, key, wheel, touch or scroll jumps to the end state; a 3 s wall-clock guard does the same. Nothing is ever disabled (links work throughout); CSS reveals everything after 1.4 s if JS stalls; no JS or reduced motion: no intro, final state. `?intro=0` skips it.
