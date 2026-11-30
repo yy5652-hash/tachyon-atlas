@@ -233,6 +233,7 @@ def layout(title, body, depth=0, active="", math=False, scripts=(), desc="", lib
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2305627d' stroke-width='1.6' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='2.2'/%3E%3Cpath d='M12 7.2a4.8 4.8 0 1 1-4.8 4.8'/%3E%3Cpath d='M12 2.6a9.4 9.4 0 1 1-9.4 9.4' opacity='.6'/%3E%3C/svg%3E">
 <meta name="theme-color" content="#050c13" media="(prefers-color-scheme: dark)"><meta name="theme-color" content="#f2f7fa" media="(prefers-color-scheme: light)">
 <script>{THEME_JS}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&display=swap">
 <link rel="stylesheet" href="{r}assets/style.css">{math_head}{head_extra}
 </head><body>
 {SPRITE}
@@ -280,6 +281,7 @@ def count_block(title, counts, labels, key, r=""):
     return f'<section class="count rv"><h3>{title}</h3><ul>{rows}</ul></section>'
 
 
+TIER_SHORT = {"lean": "Proof checked by Lean", "certified": "Exact result, public checker", "reproducible": "Re-runnable computation", "reviewed": "Argument signed off by reviewers"}
 TIER_KIND = {"lean": "Machine-checked", "certified": "Machine-checkable", "reproducible": "Re-runnable", "reviewed": "Human-reviewed"}
 
 
@@ -302,17 +304,17 @@ def page_home(ps):
     nprize = sum(1 for p in ps if p.get("prize"))
 
     def tile(n, label, href, hint):
-        return f'<a class="tile rv" href="{href}"><b class="num" data-count="{n}">{n}</b><span class="tile-l">{label}</span><span class="tile-h">{hint}</span></a>'
+        return f'<a class="tile rv" href="{href}"><b class="num" data-count="{n}">{n}</b><span class="tile-l">{label}</span></a>'
     tiles = "".join([
-        tile(len(ps), "Problems", "list.html", "on the board"),
-        tile(len(opens), "Open", "list.html?status=open", "nobody has met the contract"),
-        tile(done, "Verified or solved", "list.html?status=verified", "credit recorded"),
-        tile(nfields, "Fields", "list.html", "from quantum information to cosmology"),
-        tile(nprize, "With a prize", "prizes.html", "only real, checkable prizes"),
+        tile(len(ps), "Problems", "list.html", ""),
+        tile(len(opens), "Open", "list.html?status=open", ""),
+        tile(done, "Solved", "list.html?status=verified", ""),
+        tile(nfields, "Fields", "list.html", ""),
+        tile(nprize, "Prizes", "prizes.html", ""),
     ])
     tier_cards = "".join(
         f'<article class="tier-card rv tier-{k}"><div class="tier-ic">{icon(k)}</div>'
-        f'<p class="tier-kind">{TIER_KIND[k]}</p><h3>{v[0]}</h3><p>{E(v[1])}</p>'
+        f'<p class="tier-kind">{TIER_KIND[k]}</p><h3>{v[0]}</h3><p>{E(TIER_SHORT[k])}</p>'
         f'<a class="more" href="list.html?tier={k}">{tc.get(k, 0)} problems {icon("arrow")}</a></article>'
         for k, v in TIERS.items())
     def sec(title, xs, more):
@@ -321,10 +323,10 @@ def page_home(ps):
     body = f"""
 <section class="hero" id="hero"><div class="hero-gl" id="hero-gl" aria-hidden="true"></div><canvas id="vortex" aria-hidden="true"></canvas>
 <div class="wrap hero-in" id="hero-in">
-<p class="eyebrow">{len(ps)} problems · local draft</p>
-<h1>Open problems in physics, settled by checks, not by claims.</h1>
+<p class="eyebrow">{len(ps)} problems</p>
+<h1>Physics problems, settled by checks.</h1>
 <span class="laser" aria-hidden="true"></span>
-<p class="lede">{E(CFG['tagline'])} Pick a problem, hand it to your agent or work on it yourself, and deliver what its verification contract asks for.</p>
+<p class="lede">Pick one. Deliver what its contract asks.</p>
 <p class="cta"><a class="btn" href="list.html">Browse problems</a> <a class="btn ghost" href="how-it-works.html">How it works</a></p>
 </div></section>
 <div class="wrap">
@@ -332,17 +334,14 @@ def page_home(ps):
 {sec('Easiest open', easy, 'list.html?status=open')}
 {sec('Hardest', hard, 'list.html?status=open')}
 {sec('Recently updated', recent, 'list.html')}
-<section class="band" aria-labelledby="tiers"><div class="band-h"><h2 id="tiers">Four ways a problem can be settled</h2><a class="more" href="how-it-works.html#tiers">What each proves {icon('arrow')}</a></div>
-<p class="band-lede">Every problem names one verification tier up front. The tier says how a result is checked, never how important it is.</p>
+<section class="band" aria-labelledby="tiers"><div class="band-h"><h2 id="tiers">Four ways to settle one</h2><a class="more" href="how-it-works.html#tiers">Details {icon('arrow')}</a></div>
 <div class="tier-grid">{tier_cards}</div></section>
-<section class="band" aria-labelledby="counts"><div class="band-h"><h2 id="counts">Browse the board</h2></div>
+<section class="band" aria-labelledby="counts"><div class="band-h"><h2 id="counts">Browse</h2></div>
 <div class="counts">{count_block('By status', cnt('status'), STATUSES, 'status')}{count_block('By verification tier', cnt('verification'), TIERS, 'tier')}{count_block('By field', cnt('field'), fields_present, 'field')}</div></section>
-<section class="band how"><div class="band-h"><h2>How it works, briefly</h2></div>
-<ol class="steps"><li class="rv"><b>Choose.</b> Each problem states exactly what a valid contribution must deliver.</li>
-<li class="rv"><b>Work.</b> Copy the agent prompt from the problem page, or work by hand, and log activity.</li>
-<li class="rv"><b>Submit.</b> Open a pull request with the deliverable. Checks run; reviewers look where checks cannot.</li>
-<li class="rv"><b>Credit.</b> When the contract's tier is met, the problem moves on and credit goes to the person, agent and model.</li></ol>
-<p><a href="how-it-works.html">Read the details, including what each tier does and does not prove.</a></p></section>
+<section class="band how"><div class="band-h"><h2>How it works</h2><a class="more" href="how-it-works.html">Details {icon('arrow')}</a></div>
+<ol class="steps"><li class="rv"><b>Choose</b> a problem.</li>
+<li class="rv"><b>Solve</b> it, by hand or with an agent.</li>
+<li class="rv"><b>Submit</b> a pull request. Checks decide.</li></ol></section>
 </div>"""
     return layout("", body, 0, "index.html", scripts=("home.js",), libs=("gsap", "st"), head_extra=IMPORTMAP)
 

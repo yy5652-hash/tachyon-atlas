@@ -1,6 +1,6 @@
 # Design direction: 02 TOPOLOGY
 
-Thin sans-serif, laser / holographic ripple material, a scroll-driven vortex as the single signature motion, cool colour. One style for the whole site; nothing here is copied from another site (layout, wording and artwork are original: system fonts, inline SVG icons, our own GLSL shader and generated star tiles).
+Clean sans-serif, laser / holographic ripple material, a scroll-driven vortex as the single signature motion, cool colour. One style for the whole site; nothing here is copied from another site (layout, wording and artwork are original: system fonts, inline SVG icons, our own GLSL shader and generated star tiles).
 
 ## Principles
 1. **Restraint.** One signature motion (the vortex in the home hero). Everything else is short (<= 600 ms), subtle and purposeful.
@@ -9,7 +9,7 @@ Thin sans-serif, laser / holographic ripple material, a scroll-driven vortex as 
 4. **Works without JS.** Pages render fully; filtering, counters, reveals, smooth scroll and WebGL are enhancements.
 
 ## Type
-System stack (`Helvetica Neue`, `Segoe UI`, system UI). Display weight 200, body 300, UI labels 400-500. Mono for code.
+Inter (variable, Google Fonts, `display=swap`) then Helvetica Neue / system UI, with PingFang SC / Noto Sans SC / Microsoft YaHei for Chinese. Weights: headlines and numerals 700 (hero tracking -0.035em, h2/h3 600-700), body 400 (lede and contract text 500), labels, buttons, nav and badges 500-600. No hairline weights anywhere. Mono for code.
 
 | Token | Size | Use |
 |---|---|---|
@@ -67,3 +67,7 @@ GSAP 3.12.5 + ScrollTrigger 3.12.5 (cdnjs, home only), Lenis 1.1.13 (jsDelivr), 
 - Tiles, cards, tier cards: conic-gradient border on hover/focus. Difficulty meter uses the same four-colour gradient.
 - Page fade: body fade only where cross-document view transitions are unsupported (160 ms); view transition is 150 ms.
 - `?motion=reduce` (remembered per tab; `?motion=full` clears) sets `html.rm` and `window.__reduce`; same effect as the OS setting.
+
+## Update 2026-11-30 (v3: less text, stronger type)
+- Home copy cut by more than half. Hero: "Physics problems, settled by checks." plus "Pick one. Deliver what its contract asks.", two buttons. Stat tiles are number plus one word; tier cards carry one line each (details on how-it-works.html); steps are three short lines.
+- Type system above applies site-wide. Text colours darkened (light) / brightened (dark) for contrast; hero scrim strengthened in both themes.
