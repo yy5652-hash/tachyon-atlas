@@ -1,0 +1,18 @@
+Copyright 2026 Tachyon Atlas contributors
+
+Tachyon Atlas (快子图谱)
+
+This site generator takes structural ideas from
+information-theory-problems (https://github.com/gokhanmergen/information-theory-problems),
+Copyright its contributors, licensed under the Apache License 2.0
+(copy kept at vendor/information-theory-problems/LICENSE):
+ - one Markdown file with front matter per problem,
+ - a single-file Python static generator,
+ - client-side filtering over statically rendered cards.
+No source code or visual design from that repository was copied.
+
+Mechanics (statuses, agent prompt, activity log, leaderboard, prizes) are modelled on
+lefttosolve.com in concept only; no layout, wording or images were used.
+
+Third-party at runtime: KaTeX 0.16.9 (MIT), loaded from cdnjs.
+Build dependencies: Markdown 3.7 (BSD-3-Clause), PyYAML 6.0.2 (MIT).

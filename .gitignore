@@ -1,0 +1,13 @@
+vendor/
+site_src/.venv/
+site/
+site_samples/
+.drafts/
+__pycache__/
+*.pyc
+.DS_Store
+.claude/settings.local.json
+verify/lean/.lake/
+PLAN.md
+REVIEW_catalog.md
+.claude/

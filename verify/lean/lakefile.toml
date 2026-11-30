@@ -1,0 +1,23 @@
+# Template. Dependencies are DECLARED, not fetched: nothing is downloaded until
+# someone runs `lake update` (CI does this; the local draft machine does not).
+# Pin real revisions (full commit SHAs) before the first real run.
+name = "TachyonAtlas"
+defaultTargets = ["Statements", "Solutions"]
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+# rev = "<mathlib commit SHA matching lean-toolchain>"
+
+[[require]]
+name = "PhysLib"
+git = "https://github.com/leanprover-community/physlib"   # confirm the canonical URL before use
+# rev = "<PhysLib commit SHA>"
+
+[[lean_lib]]
+name = "Statements"
+globs = ["Statements.+"]
+
+[[lean_lib]]
+name = "Solutions"
+globs = ["Solutions.+"]
