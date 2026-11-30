@@ -91,3 +91,11 @@ GSAP 3.12.5 (cdnjs, home only), Lenis 1.1.13 (jsDelivr), KaTeX 0.16.9 on problem
 - Rays: sparse thin straight hairlines in one cold accent at low opacity, starting after the text column (fade-in ramp) and bent by the weak-field profile alpha/2 (1 + s/sqrt(s^2+b^2)), alpha ~ 4GM/(c^2 b) exaggerated. None sit behind the buttons.
 - Mono annotations (JetBrains Mono): theta_E, alpha = 4GM/c2b, z = 0.83, scale bar; phones keep theta_E and the bar. Decorative, not a real observation.
 - Intro 1.5 s, once per session, skippable: stars fade in by magnitude, rays draw left to right and bend, annotations type in; then still. `?intro=0` skips. Reduced motion: finished scene, no parallax. Parallax between star layers at most 6 px (scroll and fine pointer).
+
+## Update 2026-11-30 (v6: calm sky, one page)
+- Feedback fixed: too many dirty stars, always-dark hero clashing with the light page, messy rays. The hero now follows the theme; the v5 forced dark tokens on `.hero` are removed (headline, lede, buttons use the page tokens again).
+- Stars: dust and Milky-Way band removed. 60-110 (desktop) or 30-48 (phone) crisp round stars placed by Poisson-disk dart throwing (no clumps), power-law magnitudes, subtle blackbody tint, 5 (3 on phones) bright ones with a tiny diffraction cross. No noise.
+- Rays: 6 (4 on phones) evenly spaced hairlines from the left, bending smoothly toward the mass with y = b - c f(s), c < b, so order is kept and nothing crosses. At most 2 faint dashed contours (1 on phones), 2-3 short lensed arcs (2 on phones), one solid dot for the mass; no halo or photon ring. Phone mass sits below the buttons, so no ray passes behind text or buttons.
+- Dark: canvas is transparent over the page background (same deep-space colour). Light: a star chart on the paper background, ink dots sized by magnitude, graphite hairlines, ink labels. `#ev` has a CSS mask that fades its bottom 30 percent, and the hero border is gone: no seam in either theme.
+- Theme switching (toggle, system change) redraws the canvas (MutationObserver on `data-theme`/class, matchMedia listener).
+- Annotations: three mono labels on one right margin (two on phones, low, mostly faded). Intro, stillness, parallax (at most 6 px), dpr crispness and reduced-motion behaviour unchanged.

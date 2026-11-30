@@ -325,13 +325,6 @@ html.rm .intro .hero *{opacity:1!important}
 .top{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--bg)}
 .iw{display:inline-block}
 
-/* v5: the hero is always night-sky dark (also in the light theme); it re-declares the dark tokens so text and buttons use the dark-mode styles */
-.hero{--bg:#05070b;--bg-rgb:5,7,11;--text:#f2f4f8;--muted:#b4bcc9;--line:#242b37;--accent:#f2f4f8;--focus:#f2f4f8;--on-accent:#0b0d12;--cy:#ffffff;
-  background:#05070b!important;color:#f2f4f8;color-scheme:dark;border-bottom-color:#242b37}
-.hero .eyebrow{color:#b4bcc9}
-.hero h1,.hero .lede{color:#f2f4f8}
-.hero .btn{background:#f2f4f8;color:#05070b;border-color:#f2f4f8}
-.hero .btn:hover{background:transparent;color:#f2f4f8}
-.hero .btn.ghost{background:transparent;color:#f2f4f8;border-color:#f2f4f8}
-.hero .btn.ghost:hover{background:#f2f4f8;color:#05070b}
-.hero a:focus-visible,.hero .btn:focus-visible{outline:3px solid #f2f4f8;outline-offset:2px}
+/* v6: the hero follows the theme (night sky in dark, star chart on paper in light); the canvas fades out at the bottom so there is no seam */
+.hero{border-bottom:0}
+#ev{-webkit-mask-image:linear-gradient(#000 68%,transparent 98%);mask-image:linear-gradient(#000 68%,transparent 98%)}
