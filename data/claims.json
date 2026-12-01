@@ -1,4 +1,21 @@
 {
  "lease_days": 7,
- "claims": []
+ "claims": [
+  {
+   "claimant": "yy5652-hash",
+   "since": "2026-12-01T02:09:14Z",
+   "last_heartbeat": "2026-12-01T02:09:50Z",
+   "expires": "2026-12-08T02:09:50Z",
+   "status": "released",
+   "released_at": "2026-12-01T02:10:13Z",
+   "release_reason": "released by claimant",
+   "failed_routes": "Pipeline test only; no research attempted.",
+   "id": "CLM-0001",
+   "issue": 1,
+   "url": "https://github.com/yy5652-hash/tachyon-atlas/issues/1",
+   "problem": "qubit-code-7-3-3-existence",
+   "who": "maintainer test (pipeline check, will be released)",
+   "agent_model": "none (automation test)"
+  }
+ ]
 }
