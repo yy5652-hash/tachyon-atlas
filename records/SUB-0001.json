@@ -1,0 +1,43 @@
+{
+ "id": "R-0001",
+ "problem_id": "warmup-cauchy-schwarz",
+ "protocol_version": 1,
+ "submission_id": "SUB-0001",
+ "date": "2026-12-01",
+ "reviewers": [
+  {
+   "name": "yy5652-hash",
+   "kind": "human",
+   "scope": "maintainer: set status:check_passed"
+  }
+ ],
+ "verdict": "pass",
+ "contributors": [
+  {
+   "name": "Tachyon Atlas maintainers",
+   "kind": "human",
+   "ref": "@yy5652-hash",
+   "role": "acceptance test"
+  }
+ ],
+ "result_type": "Formalization of a known result",
+ "submission_url": "https://github.com/yy5652-hash/tachyon-atlas/issues/4",
+ "commit": "60996935dcd8a84a96f1a3fd62f958e2efdb8dfb",
+ "evidence": {
+  "url": "https://github.com/yy5652-hash/tachyon-atlas/blob/60996935dcd8a84a96f1a3fd62f958e2efdb8dfb/verify/lean/Solutions/WarmupCauchySchwarz.lean",
+  "sha256": "5cbd9dd08d2317cf5bac758e79f92bf2cfd58860d804086693bf792d19235917"
+ },
+ "checker": {
+  "id": "lean/check_lean",
+  "version": "sha256:e46e8c9b1378",
+  "source_url": "https://github.com/yy5652-hash/tachyon-atlas/blob/main/verify/lean/scripts/check_lean.py"
+ },
+ "environment": {
+  "os": "ubuntu-latest (GitHub-hosted)",
+  "toolchain": "leanprover/lean4:v4.36.0, Mathlib fc4f59e577fe",
+  "sandbox": "pull_request, no secrets, read-only token, network off for certified checkers, job timeouts"
+ },
+ "runtime_seconds": 106.0,
+ "log_url": "https://github.com/yy5652-hash/tachyon-atlas/actions/runs/46720080154",
+ "verified_by": "platform"
+}
