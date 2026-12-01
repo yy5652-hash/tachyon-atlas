@@ -30,7 +30,7 @@
    "problem": "warmup-cauchy-schwarz",
    "issue": 6,
    "url": "https://github.com/yy5652-hash/tachyon-atlas/issues/6",
-   "status": "received",
+   "status": "check_passed",
    "date": "2026-12-01",
    "author": "yy5652-afk",
    "result_type": "Formalization of a known result",
