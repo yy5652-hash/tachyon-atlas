@@ -1,0 +1,56 @@
+{
+ "id": "R-0003",
+ "problem_id": "warmup-cauchy-schwarz",
+ "protocol_version": 1,
+ "submission_id": "SUB-0003",
+ "date": "2026-12-01",
+ "reviewers": [
+  {
+   "name": "yy5652-hash",
+   "kind": "human",
+   "scope": "maintainer: set status:check_passed"
+  }
+ ],
+ "verdict": "pass",
+ "contributors": [
+  {
+   "name": "Tachyon Atlas maintainers",
+   "kind": "human",
+   "ref": "@yy5652-hash",
+   "role": "binding test"
+  }
+ ],
+ "result_type": "Formalization of a known result",
+ "submission_url": "https://github.com/yy5652-hash/tachyon-atlas/issues/8",
+ "commit": "4a60e820001d781ea5a3214c56c57010de548ab1",
+ "binding": {
+  "kind": "ci-run",
+  "pr_number": 7,
+  "base_ref": "main",
+  "head_sha": "4a60e820001d781ea5a3214c56c57010de548ab1",
+  "base_sha": "37229d172200ae69ba7190a7269d01254046514e",
+  "source": "annotation",
+  "run_id": 46738682159,
+  "job_id": 142972914949,
+  "job_name": "lean (WarmupCauchySchwarz)",
+  "job_url": "https://github.com/yy5652-hash/tachyon-atlas/actions/runs/46738682159/job/142972914949"
+ },
+ "evidence": {
+  "url": "https://github.com/yy5652-hash/tachyon-atlas/blob/4a60e820001d781ea5a3214c56c57010de548ab1/verify/lean/Solutions/WarmupCauchySchwarz.lean",
+  "sha256": "52962245b83492a5bd83305f7a6f75ce2e36a3a2c2f8490a923940bdd40e0c7c",
+  "raw_url": "https://raw.githubusercontent.com/yy5652-hash/tachyon-atlas/4a60e820001d781ea5a3214c56c57010de548ab1/verify/lean/Solutions/WarmupCauchySchwarz.lean"
+ },
+ "checker": {
+  "id": "lean/check_lean",
+  "version": "sha256:e46e8c9b1378",
+  "source_url": "https://github.com/yy5652-hash/tachyon-atlas/blob/37229d172200ae69ba7190a7269d01254046514e/verify/lean/scripts/check_lean.py"
+ },
+ "environment": {
+  "os": "ubuntu-latest (GitHub-hosted)",
+  "toolchain": "leanprover/lean4:v4.36.0, Mathlib fc4f59e577fe",
+  "sandbox": "pull_request, no secrets, read-only token, network off for certified checkers, job timeouts"
+ },
+ "verified_by": "platform",
+ "runtime_seconds": 425.0,
+ "log_url": "https://github.com/yy5652-hash/tachyon-atlas/actions/runs/46738682159"
+}
