@@ -22,14 +22,15 @@ references:
   - "Terhal, Horodecki, Leung, DiVincenzo, 'The entanglement of purification', J. Math. Phys. 43, 4286 (2002) (https://arxiv.org/abs/quant-ph/0202044)"
   - "Bagchi & Pati, 'Monogamy, polygamy, and other properties of entanglement of purification', PRA 91 (2015) (https://doi.org/10.1103/PhysRevA.91.042323)"
   - "Negari & Baghali Khanian, 'Rényi Entanglement of Purification Is Non-additive' (2026 preprint) (https://arxiv.org/abs/2608.28897)"
-activity: []
+activity:
+  - {date: 2026-12-01, who: "maintainers", agent: "", model: "", event: note, text: "Frozen Lean statement EntanglementOfPurificationAdditivity.Claim added (EP(rho (x) sigma) = EP(rho) + EP(sigma) for all finite-dimensional states); protocol v2."}
 credit: null
 added: 2026-11-30
 verified_by: none
-checker_ready: false                # true only if an automatic check exists (frozen Lean statement or certified checker)
+checker_ready: true                 # true only if an automatic check exists (frozen Lean statement or certified checker)
 submissions: []
-protocol_version: 1
-statement_frozen: 2026-11-30
+protocol_version: 2
+statement_frozen: 2026-12-01
 ---
 
 ## Statement
@@ -47,6 +48,13 @@ Entanglement of purification was introduced by Terhal, Horodecki, Leung and DiVi
 
 ## What would count
 A contribution must either prove additivity in full generality or give a counterexample with a complete, independently checkable argument, ideally a formal certificate. The claimed resolution is not independently verified here; confirmation would require rebuilding the Lean formalization, checking the canonical-optimality argument for Werner states, and verifying the finite-$f$ nonadditivity bound. Even if confirmed, the required copy number, a two-copy violation, and the exact regularized value remain open.
+
+Lean checking: the frozen statement is `EntanglementOfPurificationAdditivity.Claim` in `verify/lean/Statements/EntanglementOfPurificationAdditivity.lean`. A submission proves `Claim` or `not Claim`.
+
+### Fidelity notes
+- Encoded: states as PSD trace-one matrices on `A x B`; purifications `psi` on `(A x Fin m) x (B x Fin n)` whose reduction to `A x B` is the state (ancillas `A'`, `B'` of any finite dimension, attached to Alice's and Bob's side respectively); entropy = von Neumann entropy (natural logarithm) of the reduced state on `A A'`, which equals that on `B B'` for a pure state; `EP` = the infimum over all `m, n` and all purifications; `tensor` = `rho (x) sigma` on `(A x A2) x (B x B2)`; and `Claim`: additivity for all finite `A, B, A2, B2` and all states `rho`, `sigma`.
+- The infimum is not claimed to be attained (the Statement says "minimum"; for additivity the infimum is the safe reading). The set is non-empty and bounded below by 0, so there is no junk value. `entropy` returns 0 on non-Hermitian input, which never happens here because the reduced states are Hermitian.
+- Not encoded: infinite-dimensional systems. Additivity of the logarithm base is immaterial.
 
 ## References
 - Zahra Baghali Khanian, Amir-Reza Negari, 'Entanglement of purification for Werner states: canonical purification and nonadditivity' (2026 preprint, v1) (https://arxiv.org/abs/2610.03630v1)

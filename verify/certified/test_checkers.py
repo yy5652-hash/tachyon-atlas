@@ -58,6 +58,52 @@ class Seven2(unittest.TestCase):
             self.assertEqual(r.returncode, 1, f"{f.name}: {r.stdout}{r.stderr}")
 
 
+class Iso(unittest.TestCase):
+    cid = "isoentangled-mub-two-qutrits"
+    fx = CK / "isoentangled-mub-two-qutrits" / "fixtures"
+
+    def nb(self, n, f):
+        return run(["-I", CK / self.cid / "check.py", "--num-bases", n, f])
+
+    def test_toys_accepted_with_override(self):
+        r = self.nb(2, self.fx / "toy_two_product_bases_good.json")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertTrue(r.stdout.strip().splitlines()[-1].startswith("accept"))
+        self.assertEqual(self.nb(1, self.fx / "toy_one_entangled_basis_good.json").returncode, 0)
+
+    def test_spectrum_comparison_is_exact(self):
+        # three bases, each orthonormal and pairwise unbiased, but the spectra (1,0,0) and (1/3,1/3,1/3) differ
+        r = self.nb(3, self.fx / "neg_spectrum_differs.json")
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("spectrum", r.stdout)
+
+    def test_negatives_and_toys_fail_the_real_target(self):
+        for f in sorted(self.fx.glob("neg_*.json")) + sorted(self.fx.glob("toy_*.json")):
+            r = runner(self.cid, f)
+            self.assertEqual(r.returncode, 1, f"{f.name}: {r.stdout}{r.stderr}")
+
+    def test_ten_basis_negatives_hit_their_own_test(self):
+        r = runner(self.cid, self.fx / "neg10_not_orthonormal.json")
+        self.assertEqual(r.returncode, 1); self.assertIn("orthonormal", r.stdout)
+        r = runner(self.cid, self.fx / "neg10_biased.json")
+        self.assertEqual(r.returncode, 1); self.assertIn("unbiased", r.stdout)
+
+    def test_unreadable_input_never_crashes_into_a_verdict(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as t:
+            deep = Path(t) / "deep.json"; deep.write_text("[" * 100000)
+            r = self.nb(10, deep)
+            self.assertEqual(r.returncode, 1); self.assertTrue(r.stdout.strip().splitlines()[-1].startswith("reject"))
+            r = self.nb(10, Path(t) / "missing.json")
+            self.assertEqual(r.returncode, 2)       # a runner error, not a rejection
+            big = Path(t) / "p.json"; big.write_text('{"order": 59, "bases": []}')
+            self.assertEqual(self.nb(0, big).returncode, 1)
+
+    def test_specific_rejections(self):
+        self.assertIn("orthonormal", self.nb(2, self.fx / "neg_not_orthonormal.json").stdout)
+        self.assertIn("unbiased", self.nb(2, self.fx / "neg_biased.json").stdout)
+
+
 class Runner(unittest.TestCase):
     ex = CK / "example-sum-of-squares"
 
