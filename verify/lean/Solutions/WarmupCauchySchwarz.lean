@@ -1,7 +1,6 @@
 import Statements.WarmupCauchySchwarz
 
-/-! Reference proof for the pipeline test only. It is NOT a submission and is never copied into Solutions/ except by
-the self-test job in verify.yml. -/
+/-! Warm-up submission from an outside account (acceptance test of the contributor path). Known result. -/
 
 theorem warmupCauchySchwarz_solved : WarmupCauchySchwarz.Claim := by
   intro n a b
