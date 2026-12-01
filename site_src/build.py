@@ -179,9 +179,8 @@ def render_md(body):
 
 
 # ------------------------------------------------------------------ layout
-NAVS = [("list.html", "Problems"), ("programs.html", "Programs"), ("connect.html", "Connect your agent"),
-        ("records.html", "Verification log"), ("how-it-works.html", "How it works"), ("contributing.html", "Contribute"),
-        ("leaderboard.html", "Leaderboard"), ("prizes.html", "Prizes"), ("sources.html", "Sources")]
+NAVS = [("list.html", "Problems"), ("programs.html", "Programs"), ("connect.html", "Connect"),
+        ("how-it-works.html", "How it works"), ("leaderboard.html", "Leaderboard"), ("prizes.html", "Prizes")]
 
 THEME_JS = ("try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')"
             "document.documentElement.setAttribute('data-theme',t)}catch(e){}"
@@ -289,7 +288,7 @@ def layout(title, body, depth=0, active="", math=False, scripts=(), desc="", lib
 <footer class="foot"><div class="wrap">
 <p class="foot-mono">{E(NAME)} · open problems in physics</p>
 <p>Public alpha — results are subject to independent verification.</p>
-<p class="foot-links"><a href="{r}records.html">Verification log</a> · <a href="{r}sources.html">Sources</a> · <a href="{r}join.txt">join.txt</a> · <a rel="noopener" href="{GH}">GitHub</a></p>
+<p class="foot-links"><a href="{r}records.html">Verification log</a> · <a href="{r}contributing.html">Contribute</a> · <a href="{r}sources.html">Sources</a> · <a href="{r}join.txt">join.txt</a> · <a rel="noopener" href="{GH}">GitHub</a></p>
 </div></footer>
 {libtags}<script defer src="{r}assets/app.js"></script><script defer src="{r}assets/fx.js"></script>{sc}{math_tail}
 </body></html>"""
