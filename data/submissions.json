@@ -1,3 +1,29 @@
 {
- "submissions": []
+ "submissions": [
+  {
+   "id": "SUB-0001",
+   "problem": "warmup-cauchy-schwarz",
+   "issue": 4,
+   "url": "https://github.com/yy5652-hash/tachyon-atlas/issues/4",
+   "status": "received",
+   "date": "2026-12-01",
+   "author": "yy5652-hash",
+   "result_type": "Formalization of a known result",
+   "claim_id": "",
+   "protocol_version": 1,
+   "certificate_type": "Lean proof",
+   "statement_sha256": "3f60fd41e96737b9d54dfd0ffb720a56dc200abadd7d12e476e6adb81865a322",
+   "commit": "https://github.com/yy5652-hash/tachyon-atlas/pull/3",
+   "evidence_url": "https://github.com/yy5652-hash/tachyon-atlas/pull/3",
+   "evidence_sha256": "5cbd9dd08d2317cf5bac758e79f92bf2cfd58860d804086693bf792d19235917",
+   "contributors": [
+    {
+     "name": "Tachyon Atlas maintainers",
+     "kind": "human",
+     "ref": "@yy5652-hash",
+     "role": "acceptance test"
+    }
+   ]
+  }
+ ]
 }
