@@ -20,14 +20,15 @@ references:
   - "Zheng et al. (Simons Collaboration), 'Stripe order in the underdoped region of the two-dimensional Hubbard model', Science 358 (2017) (https://arxiv.org/abs/1701.00054)"
   - "Qin et al., 'Absence of superconductivity in the pure two-dimensional Hubbard model', PRX 10, 031016 (2020) (https://arxiv.org/abs/1910.08931)"
   - "Xu et al., 'Coexistence of superconductivity with partially filled stripes in the Hubbard model', Science 384, adh7691 (2024) — model with next-nearest-neighbour hopping (https://arxiv.org/abs/2303.08376)"
-activity: []
+activity:
+  - {date: 2026-12-01, who: "maintainers", agent: "", model: "", event: note, text: "Reproducibility harness verify/reproducible/repro.py added (pinned environment, run script, output-hash comparison); reproducible is not correct; protocol v2."}
 credit: null
 added: 2026-11-30
 verified_by: none
 checker_ready: false                # true only if an automatic check exists (frozen Lean statement or certified checker)
 submissions: []
-protocol_version: 1
-statement_frozen: 2026-11-30
+protocol_version: 2
+statement_frozen: 2026-12-01
 ---
 
 ## Statement
@@ -47,6 +48,8 @@ This model is the minimal square-lattice description of strongly correlated elec
 
 ## What would count
 A qualifying contribution would deliver a reproducible numerical phase diagram with quantified uncertainties and demonstrated control of finite-size and method systematics, resolving whether d-wave pairing survives at the stated benchmark. The status is open: no claimed solution exists, and the cited numerical findings are evidence rather than proof. Finite-temperature pseudogap claims must be assessed separately from the ground-state ordering question.
+
+Reproducibility harness: `verify/reproducible/repro.py` (see `verify/reproducible/README.md`) re-runs a submitted computation from a pinned requirements file with a fixed seed and compares the SHA-256 hashes of the outputs with a manifest. It does not decide correctness: **reproducible is not correct**, since a bug, a bad model or a numerical artifact reproduces just as faithfully. `checker_ready` stays `false` for this tier; a record needs the reviews described in `MAINTAINERS.md`, and the physics question (error control, finite-size and method systematics) remains a matter for expert judgement.
 
 ## References
 - Qin, Schäfer, Andergassen, Corboz, Gull, 'The Hubbard model: a computational perspective', Annu. Rev. Condens. Matter Phys. 13 (2022) (https://arxiv.org/abs/2104.00064)

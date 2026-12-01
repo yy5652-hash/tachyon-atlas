@@ -19,14 +19,15 @@ references:
   - "Palazuelos, 'Super-activation of quantum non-locality', PRL 109, 190401 (2012) (https://arxiv.org/abs/1205.3118)"
   - "Cavalcanti, Acín, Brunner & Vértesi, 'All quantum states useful for teleportation are nonlocal resources', PRA 87, 042104 (2013) (https://arxiv.org/abs/1207.5485)"
   - "Renner, Lobo, Konderak, Augusiak & Acín, 'All pure entangled states can lead to fully nonlocal correlations' (2026 preprint, v1) (https://arxiv.org/abs/2604.26605v1)"
-activity: []
+activity:
+  - {date: 2026-12-01, who: "maintainers", agent: "", model: "", event: note, text: "Frozen Lean statement ManyCopyBellNonlocality.Claim added (every entangled state gives a non-local behaviour on some number of copies with collective local POVMs); protocol v2."}
 credit: null
 added: 2026-11-30
 verified_by: none
-checker_ready: false                # true only if an automatic check exists (frozen Lean statement or certified checker)
+checker_ready: true                 # true only if an automatic check exists (frozen Lean statement or certified checker)
 submissions: []
-protocol_version: 1
-statement_frozen: 2026-11-30
+protocol_version: 2
+statement_frozen: 2026-12-01
 ---
 
 ## Statement
@@ -42,6 +43,13 @@ Entanglement does not imply Bell nonlocality: some entangled states possess loca
 
 ## What would count
 A full resolution needs either a general proof covering all entangled bipartite mixed states, showing a finite tensor power and collective local POVMs that yield a Bell-nonlocal behaviour, or a counterexample: an entangled state that stays local for every finite tensor power and every collective measurement, not merely for finitely many tested inequalities. For the lean tier, the argument must be a complete mathematical-physics proof rather than numerical evidence or a conceptual proposal. Partial results above cover isotropic states, states useful for teleportation, and all pure states, but leave the general mixed-state case open.
+
+Lean checking: the frozen statement is `ManyCopyBellNonlocality.Claim` in `verify/lean/Statements/ManyCopyBellNonlocality.lean`. A submission proves `Claim` or `not Claim`.
+
+### Fidelity notes
+- Encoded: states on `C^d (x) C^d` (PSD, trace 1); entangled = not a finite convex combination of product states; `rho^(x n)` with Alice holding the `n` left factors and Bob the `n` right ones; collective local POVMs on those `n`-fold systems with any finite numbers of settings and outcomes; the behaviour `p(a,b|x,y) = Re tr[rho^(x n) (E_a|x (x) F_b|y)]`; local hidden-variable model = a probability distribution over deterministic strategies. `Claim`: every entangled state has some `n` and some finite measurement families whose behaviour has no such model. `not Claim` is an entangled state that stays local for every `n` and every finite family of collective measurements.
+- Bell scenarios with finitely many settings and outcomes cover the problem's "behaviour"; no bound on their size is imposed, matching "finite".
+- Not encoded: local filtering, activation with other states, or asymmetric numbers of copies (the same `n` copies on each side, as in the Statement). Same dimension `d` on both sides.
 
 ## References
 - Palazuelos, 'Super-activation of quantum non-locality', PRL 109, 190401 (2012) (https://arxiv.org/abs/1205.3118)

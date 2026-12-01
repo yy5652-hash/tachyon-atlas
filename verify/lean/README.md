@@ -14,9 +14,17 @@ To bump versions change toolchain, tag and manifest together in one pull request
     tests/solutions, tests/negative   reference proof and bad proofs of the warm-up, used only by the CI self-test
 
 Frozen statements: `MubDimensionSix` (four mutually unbiased bases of C^6), `SicPovmExistence` (SICs in every dimension d >= 2),
-`AaronsonAmbainisConjecture` (influence bound on the Boolean cube), and the warm-up `WarmupCauchySchwarz` (a known result).
+`AaronsonAmbainisConjecture` (influence bound on the Boolean cube), and the warm-up `WarmupCauchySchwarz` (a known result);
+and, added 2026-12-01 (protocol v2): `NeelOrder2dHeisenberg` (finite-torus staggered-magnetization bound, every ground state),
+`HaldaneGapSpin1Chain` (uniform gap of the periodic spin-1 chain), `PptSquaredConjecture` (Choi-matrix form, over C),
+`EntanglementOfPurificationAdditivity` (infimum form), `ManyCopyBellNonlocality` (collective POVMs, local polytope),
+`NptBoundEntanglement` (distillability through the n-copy Schmidt-rank-2 criterion of Horodecki-Horodecki-Horodecki, cited
+not proved), `AreaLawGapped2d` (finite subsets of Z^2, graph-connected interaction terms) and
+`PureSpinStatesWignerNegativity` (explicit Stratonovich kernel, `j >= 1/2`).
 They compile against the pinned Mathlib. Fidelity of each formal statement to the physics is a review question: the file header
-says what is encoded and how.
+says what is encoded and how, and each problem page has a "Fidelity notes" section saying what the statement does and does not
+capture. A statement that cannot be stated faithfully (infinite-volume limits, QFT, unbounded operators, asymptotic rates) is not
+frozen; its problem is moved to the `reviewed` tier instead.
 
 Rules:
 - A statement is frozen after review; changing it means a new problem version (`protocol_version` bump), not an edit.

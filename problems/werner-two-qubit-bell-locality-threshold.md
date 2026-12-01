@@ -8,8 +8,8 @@ source:
   url: "https://openquantumproblems.com/p/N11"
   license: "CC BY 4.0 (content; code MIT)"
   original_ref: ""
-verification_required: certified
-contract: "The exact critical visibility at which two-qubit Werner states become Bell-local under projective measurements (and separately for general POVMs), as a closed form or exact value with a proof or exact certificate and a public checker; interval-certified bounds count only as progress, not as a solution."
+verification_required: reviewed
+contract: "A written exact determination of the critical visibility (projective measurements, and separately POVMs), judged by two independent maintainers other than the submitter and confirmed against the literature. No automatic check exists: an exact threshold is a closed-form value with a proof, and finite certificates only give bounds, which count as progress."
 problem_status: open
 status_note: ""
 difficulty: 80
@@ -19,14 +19,15 @@ references:
   - "Acín, Gisin & Toner, 'Grothendieck's constant and local models for noisy entangled quantum states', PRA 73, 062105 (2006) (https://arxiv.org/abs/quant-ph/0606138)"
   - "Designolle, Iommazzo, Besançon, Knebel, Gelß & Pokutta, 'Improved local models and new Bell inequalities via Frank-Wolfe algorithms', Phys. Rev. Research 5, 043059 (2023) (https://arxiv.org/abs/2302.04721)"
   - "Designolle, Vértesi & Pokutta, 'Better bounds on finite-order Grothendieck constants', PRA 113, 022401 (2026) (https://arxiv.org/abs/2409.03739)"
-activity: []
+activity:
+  - {date: 2026-12-01, who: "maintainers", agent: "", model: "", event: note, text: "Verification tier changed from certified to reviewed (protocol v2): no faithful automatic checker exists; two independent maintainer approvals and literature confirmation are required."}
 credit: null
 added: 2026-11-30
 verified_by: none
 checker_ready: false                # true only if an automatic check exists (frozen Lean statement or certified checker)
 submissions: []
-protocol_version: 1
-statement_frozen: 2026-11-30
+protocol_version: 2
+statement_frozen: 2026-12-01
 ---
 
 ## Statement
@@ -44,6 +45,8 @@ Werner states are entangled for $v>1/3$, but entanglement does not imply Bell no
 
 ## What would count
 A resolution would supply an exact determination of $K_G(3)$ yielding the exact $v_{\rm proj}$, or an exact determination of the POVM threshold, with a proof or exact certificate, as required by the certified tier. Partial bounds alone do not resolve it; improved certified bounds would constitute progress. Filtering, collective measurements on several copies, and network activation change the question and must not be folded into this threshold.
+
+Verification tier: reviewed (protocol v2). Two independent maintainers other than the submitter approve, and the result must be confirmed by the literature before the problem counts as resolved; no automatic checker exists: the exact threshold is a closed-form value that depends on the exact Grothendieck-type constant, and a finite certificate (a local model or a Bell inequality with exact data) only gives a bound, which is progress and not a resolution. The previous certified tier was withdrawn because it could not be backed by a faithful checker.
 
 ## References
 - Acín, Gisin & Toner, 'Grothendieck's constant and local models for noisy entangled quantum states', PRA 73, 062105 (2006) (https://arxiv.org/abs/quant-ph/0606138)

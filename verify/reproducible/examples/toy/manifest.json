@@ -1,0 +1,22 @@
+{
+  "problem": "example",
+  "protocol_version": 1,
+  "environment": {
+    "file": "requirements.lock",
+    "sha256": "3ac91ba9762c5a19a7bcb66fbd31f31675b3f65a4c4d277196b82c084d3073dc",
+    "python": "3.12"
+  },
+  "run": [
+    "python3",
+    "run.py"
+  ],
+  "seed": 12345,
+  "timeout_s": 60,
+  "inputs": [],
+  "outputs": [
+    {
+      "path": "out/result.json",
+      "sha256": "91bc31d6c949c3fcf986c3db61883482d5b048c9b3abb154227ecd4c5503b00f"
+    }
+  ]
+}

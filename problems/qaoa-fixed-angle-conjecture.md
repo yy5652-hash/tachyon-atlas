@@ -8,8 +8,8 @@ source:
   url: "https://openquantumproblems.com/p/A45"
   license: "CC BY 4.0 (content; code MIT)"
   original_ref: "Wurtz and Love (2021); Wurtz and Lykov (2021, naming and testing)"
-verification_required: certified
-contract: "A proof or certified computation (exact or interval-arithmetic, with a public checker) of the fixed-angle approximation guarantee for depth p=3 on all 3-regular graphs, or an explicit 3-regular counterexample with an exactly certified value. Floating-point numerics alone never mark the conjecture as solved."
+verification_required: reviewed
+contract: "A written proof or an interval-certified computation for depth p=3 on all 3-regular graphs (or an explicit 3-regular counterexample), judged by two independent maintainers other than the submitter and confirmed against the literature. No automatic check exists: the tree-optimal angles are themselves the result of a global optimisation that no small certificate fixes."
 problem_status: open
 status_note: ""
 difficulty: 60
@@ -22,14 +22,15 @@ references:
   - "Binkowski, 'Refuting the QAOA fixed-angle conjecture' (2026 preprint) (https://arxiv.org/abs/2609.27703)"
   - "Morone, Rawat & Sels, 'Whither quantum advantage? New classical lower bounds for Max-Cut on large-girth 3-regular graphs' (2026 preprint)"
   - "Basso, Farhi, Marwaha, Villalonga & Zhou, 'The QAOA at High Depth for MaxCut on Large-Girth Regular Graphs and the SK Model', TQC 2022"
-activity: []
+activity:
+  - {date: 2026-12-01, who: "maintainers", agent: "", model: "", event: note, text: "Verification tier changed from certified to reviewed (protocol v2): no faithful automatic checker exists; two independent maintainer approvals and literature confirmation are required."}
 credit: null
 added: 2026-11-30
 verified_by: none
 checker_ready: false                # true only if an automatic check exists (frozen Lean statement or certified checker)
 submissions: []
-protocol_version: 1
-statement_frozen: 2026-11-30
+protocol_version: 2
+statement_frozen: 2026-12-01
 ---
 
 ## Statement
@@ -47,6 +48,8 @@ Depth-$p$ QAOA alternates cost and mixer layers, and each edge term of $F_G$ dep
 
 ## What would count
 A proof covering $p=3$ for all 3-regular graphs, or all $p$, or a certified 3-regular counterexample, matching the certified tier: e.g., enumeration of depth-$p$ neighborhoods with interval-arithmetic certification per case, or a certified counterexample instance. No solution is claimed; a natural route is neighborhood enumeration plus certified inequality checks.
+
+Verification tier: reviewed (protocol v2). Two independent maintainers other than the submitter approve, and the result must be confirmed by the literature before the problem counts as resolved; no automatic checker covers the fixed-angle conjecture: the claim is relative to the optimal tree angles (a global optimisation whose maximiser must itself be certified), and a certificate would have to enumerate all depth-3 neighbourhoods of all 3-regular graphs with interval arithmetic. The previous certified tier was withdrawn because it could not be backed by a faithful checker.
 
 ## References
 - Farhi, Goldstone & Gutmann, 'A Quantum Approximate Optimization Algorithm' (2014) (https://arxiv.org/abs/1411.4028)

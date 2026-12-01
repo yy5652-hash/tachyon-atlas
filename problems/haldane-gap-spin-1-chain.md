@@ -23,14 +23,15 @@ references:
   - "OpenAI, 'The periodic spin-one Haldane gap' (OpenAI Math Release manuscript, dated 24 September 2026; public 6 October 2026) (https://github.com/openai/math/blob/1581d4cbdd69a0faf34b2089614fe2a814316a6a/preprints/The-periodic-spin-one-Haldane-gap-September-24-2026/paper.pdf)"
   - "Hastings, 'Lieb–Schultz–Mattis in higher dimensions', PRB 69, 104431 (2004) (https://doi.org/10.1103/PhysRevB.69.104431)"
   - "Tasaki, online lectures (index page; includes the webinar 'Haldane conjecture, valence-bond picture, SPT phases and all that in quantum spin chains', February 2025) (https://haltasaki.github.io/OL/)"
-activity: []
+activity:
+  - {date: 2026-12-01, who: "maintainers", agent: "", model: "", event: note, text: "Frozen Lean statement HaldaneGapSpin1Chain.Claim added (every spectral value of H_L is E_0 or at least E_0 + gamma, for all even L >= L0); protocol v2."}
 credit: null
 added: 2026-11-30
 verified_by: none
-checker_ready: false                # true only if an automatic check exists (frozen Lean statement or certified checker)
+checker_ready: true                 # true only if an automatic check exists (frozen Lean statement or certified checker)
 submissions: []
-protocol_version: 1
-statement_frozen: 2026-11-30
+protocol_version: 2
+statement_frozen: 2026-12-01
 ---
 
 ## Statement
@@ -52,6 +53,13 @@ Haldane predicted in 1983 a qualitative split between integer and half-integer s
 
 ## What would count
 A contribution must supply a complete, checkable analytic argument establishing the uniform positive lower bound for all even $L$ in the limit, with any computer-assisted inputs either proved or independently certified. The claimed solution by OpenAI is not independently verified here. Confirmation would require independent expert checking of the analytic steps and independent validation of the two finite thermal initializations used as numerical inputs.
+
+Lean checking: the frozen statement is `HaldaneGapSpin1Chain.Claim` in `verify/lean/Statements/HaldaneGapSpin1Chain.lean`. A submission proves `Claim` or `not Claim`.
+
+### Fidelity notes
+- Encoded: the spin-1 matrices in the basis `m = +1, 0, -1` (explicit, with `sqrt 2/2` entries), `H_L = sum_j S_j.S_{j+1}` on the periodic ring (`j+1` taken mod `L`), the real eigenvalue set `Spec`, and the claim `exists gamma>0, L0: for all even L >= L0, every eigenvalue is E_0 or >= E_0 + gamma` where `E_0` is the least eigenvalue.
+- This is exactly `liminf (E_1(L) - E_0(L)) > 0` with `E_1` the lowest energy strictly above the ground space; a degenerate ground space counts as one level. `H_L` is Hermitian, so its eigenvalues are real and `Spec` is its whole spectrum.
+- Not encoded: nothing beyond the Statement. Small `L` (where the periodic ring double-counts bonds) is excluded by `L0`. The statement is about this fixed model only (no open boundary conditions, no other couplings).
 
 ## References
 - Lu, 'Bridging Gaps with Tensor Networks: From the Haldane Gap and Beyond' (2026 preprint, v1) (https://arxiv.org/abs/2611.11049v1)

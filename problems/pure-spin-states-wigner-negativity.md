@@ -23,14 +23,15 @@ references:
   - "Davis, Kumari, Mann & Ghose, 'Wigner negativity in spin-j systems', Phys. Rev. Research 3, 033134 (2021) (https://arxiv.org/abs/2008.10167)"
   - "Kam, 'Hudson's theorem fails for the SU(1,1) discrete series' (2026 preprint) (https://arxiv.org/abs/2609.07242)"
   - "Gross, 'Hudson's theorem for finite-dimensional quantum systems', J. Math. Phys. 47, 122107 (2006) (https://arxiv.org/abs/quant-ph/0602001)"
-activity: []
+activity:
+  - {date: 2026-12-01, who: "maintainers", agent: "", model: "", event: note, text: "Frozen Lean statement PureSpinStatesWignerNegativity.Claim added (every pure state of spin j >= 1/2 has a negative self-dual Wigner function somewhere on S^2); protocol v2."}
 credit: null
 added: 2026-11-30
 verified_by: none
-checker_ready: false                # true only if an automatic check exists (frozen Lean statement or certified checker)
+checker_ready: true                 # true only if an automatic check exists (frozen Lean statement or certified checker)
 submissions: []
-protocol_version: 1
-statement_frozen: 2026-11-30
+protocol_version: 2
+statement_frozen: 2026-12-01
 ---
 
 ## Statement
@@ -47,6 +48,14 @@ The sphere $S^2=SU(2)/U(1)$ is the classical phase space of a spin-$j$ system, a
 
 ## What would count
 A complete proof covering all $j$ and all pure states, or an explicit counterexample pure state, would resolve the lean-tier statement. The present claim by Yang (Theorems 1 and 2) is not independently verified here; confirming it requires checking the two-step argument (existence of a rotation $g$ with $\langle\psi|U_j(g)|\psi\rangle=0$ via Gichev's corollary, then the traciality contradiction) and the uniform bound. The exact minimal negative volume over pure states and its asymptotics remain open.
+
+Lean checking: the frozen statement is `PureSpinStatesWignerNegativity.Claim` in `verify/lean/Statements/PureSpinStatesWignerNegativity.lean`. A submission proves `Claim` or `not Claim`.
+
+### Fidelity notes
+- Encoded: spin `j = N/2` with the standard spin matrices (Condon-Shortley phases); the projector onto `|j,m;n><j,m;n|` as the spectral projector of `n.J` for the eigenvalue `m` (a product formula valid because the spectrum of `n.J` is `{-j,...,j}`, each simple); the Clebsch-Gordan coefficient `<j m; l 0|j m>` by the closed Racah formula specialised to these arguments (checked numerically against a reference implementation for `N <= 8`); `Delta_{j,m} = sum_l (2l+1)/(2j+1) <j m; l 0|j m>` exactly as in the Statement; `W_psi(n) = Re <psi|Delta(n)|psi>` (the kernel is Hermitian, so this is real) for unit vectors `n`. `Claim`: for all `j >= 1/2` and all unit `psi` there is a unit `n` with `W_psi(n) < 0`.
+- "min over the sphere < 0" is encoded as "there is a point where `W < 0`", which is equivalent (the sphere is compact and `W` is continuous).
+- The case `j = 0` is excluded on purpose: there `Delta = 1` and `W = 1 > 0` for the only state, so the literal sentence "for every `j`" in the Statement is false at `j = 0`; the intended problem is `j >= 1/2`.
+- Convention note: reading the Clebsch-Gordan coefficient with the two factors in the opposite order changes `Delta_{j,m}` into `Delta_{j,-m}`, which is the kernel evaluated at `-n`; the set of values of `W` over the sphere, and so the claim, is unchanged. A kernel not of this form (for example another value of `s`) is a different problem and is not covered.
 
 ## References
 - Yang, 'Spherical Wigner Negativity of Pure Spin States' (manuscript of 24 November 2026; GitHub repository with LaTeX source and PDF, not peer reviewed) (https://github.com/HandsomeSteven666/spherical-wigner-negativity-for-all-pure-spin-states/tree/75c19189c67319604e061f7f1afc7f37562a11d1)

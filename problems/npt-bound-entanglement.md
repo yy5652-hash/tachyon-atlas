@@ -25,14 +25,15 @@ references:
   - "Faisal, 'Bound Entanglement with Negative Partial Transpose Exists' (2026 preprint, v1) (https://arxiv.org/abs/2611.34921v1)"
   - "Blakaj, Horodecki, Poszwa, Theurer & Winczewski, 'NPT states with zero distillable secret key' (2026 preprint, v1) (https://arxiv.org/abs/2611.37775v1)"
   - "IQOQI Vienna, Open Quantum Problems, #2 Undistillability implies ppt? (cross-reference, link only) (https://oqp.iqoqi.oeaw.ac.at/undistillability-implies-ppt/)"
-activity: []
+activity:
+  - {date: 2026-12-01, who: "maintainers", agent: "", model: "", event: note, text: "Frozen Lean statement NptBoundEntanglement.Claim added (every NPT state satisfies the n-copy Schmidt-rank-2 criterion for some n); protocol v2."}
 credit: null
 added: 2026-11-30
 verified_by: none
-checker_ready: false                # true only if an automatic check exists (frozen Lean statement or certified checker)
+checker_ready: true                 # true only if an automatic check exists (frozen Lean statement or certified checker)
 submissions: []
-protocol_version: 1
-statement_frozen: 2026-11-30
+protocol_version: 2
+statement_frozen: 2026-12-01
 ---
 
 ## Statement
@@ -52,6 +53,13 @@ PPT states cannot be distilled, so NPT is necessary for distillability; whether 
 
 ## What would count
 The claim is not independently verified here. Confirming it requires checking the stated positivity conditions on $Q$ in exact arithmetic and validating the block-positivity implication for all $n$; peer review and independent reproduction would settle it. Remaining questions: existence in dimensions $3\le d\le7$ (notably qutrit Werner states), which Werner states in the window are all-copy undistillable, and whether a rank-five example exists.
+
+Lean checking: the frozen statement is `NptBoundEntanglement.Claim` in `verify/lean/Statements/NptBoundEntanglement.lean`. A submission proves `Claim` or `not Claim`.
+
+### Fidelity notes
+- IMPORTANT: LOCC is not formalised. "Distillable" is encoded through the published n-copy criterion of Horodecki, Horodecki and Horodecki (Phys. Rev. Lett. 80, 5239 (1998)): a state is distillable iff for some `n` there is a vector of Schmidt rank at most 2 on `A^n (x) B^n` with `<psi|(rho^(x n))^Gamma|psi> < 0` (`Gamma` = partial transpose on Bob; for rank-2 this is the same as local rank-2 projections leaving an NPT two-qubit state). `Claim` is "every NPT state satisfies this criterion", which is the problem only through that theorem, which is cited and not proved in Lean.
+- Consequently a Lean proof of `Claim` shows distillability only via the cited theorem, and a Lean proof of `not Claim` (an NPT state for which the criterion fails for every `n`) shows `E_D = 0`, no distillation protocol on any number of copies, only via the same theorem. A maintainer recording such a result must accept that citation; the contract's "no LOCC protocol" wording is met only in this sense.
+- Encoded exactly: states as PSD trace-one matrices on `Fin dA x Fin dB` (any dimensions), the partial transpose `rho^Gamma(a,b)(a',b') = rho(a,b')(a',b)`, NPT = `rho^Gamma` not PSD, `rho^(x n)` as a bipartite state on `(Fin n -> Fin dA) x (Fin n -> Fin dB)`, Schmidt rank at most 2 as `psi(a,b) = sum_(t<2) u_t(a) v_t(b)` with `psi != 0`.
 
 ## References
 - Lei, Song, Chen & Liu, 'Entanglement Distillation of some Rank-Five Symmetric NPT States in Two-Qutrit Systems' (2026 preprint, v1) (https://arxiv.org/abs/2608.03710v1)

@@ -26,14 +26,15 @@ references:
   - "Turturean & Bao, 'Entanglement Breaking after 2(d−1) PPT Maps' (PSI paper, repository snapshot of 23 October 2026; GitHub, not peer reviewed) (https://github.com/physical-superintelligence/oqp-batch-2026/blob/7049357c42a8fe85262da08fdc10d57b4d9e67a0/ppt-composition-bound/paper/ppt-composition-bound.pdf)"
   - "PSI, Lean 4 formalization of the 2(d−1) bound (statement map in docs/FIDELITY.md) (https://github.com/physical-superintelligence/oqp-batch-2026/blob/7049357c42a8fe85262da08fdc10d57b4d9e67a0/ppt-composition-bound/lean/docs/FIDELITY.md)"
   - "IQOQI Vienna, Open Quantum Problems, #38 The PPT-squared conjecture (cross-reference, link only) (https://oqp.iqoqi.oeaw.ac.at/the-ppt-squared-conjecture/)"
-activity: []
+activity:
+  - {date: 2026-12-01, who: "maintainers", agent: "", model: "", event: note, text: "Frozen Lean statement PptSquaredConjecture.Claim added (composable PPT channels have an entanglement-breaking composition); protocol v2."}
 credit: null
 added: 2026-11-30
 verified_by: none
-checker_ready: false                # true only if an automatic check exists (frozen Lean statement or certified checker)
+checker_ready: true                 # true only if an automatic check exists (frozen Lean statement or certified checker)
 submissions: []
-protocol_version: 1
-statement_frozen: 2026-11-30
+protocol_version: 2
+statement_frozen: 2026-12-01
 ---
 
 ## Statement
@@ -53,6 +54,13 @@ The problem links channel composition to limits on entanglement swapping across 
 
 ## What would count
 A resolving contribution either supplies a verified counterexample (a complex finite-dimensional pair of compatible PPT channels with non-entanglement-breaking composition, or the squared-channel form) or a proof that none exists. The claimed counterexample is not independently verified here; confirmation would require rebuilding the reported Lean formalizations and independent assessment, since the manuscript is a non-peer-reviewed GitHub release. If both the counterexample and the PSI bound hold, the least $N(d)$ with every composition of $N(d)$ PPT maps on $M_d(\mathbb{C})$ entanglement breaking satisfies $3\le N(10)\le18$; whether $N(d)$ grows with $d$ and the single-channel index question remain open.
+
+Lean checking: the frozen statement is `PptSquaredConjecture.Claim` in `verify/lean/Statements/PptSquaredConjecture.lean`. A submission proves `Claim` or `not Claim`.
+
+### Fidelity notes
+- Encoded, over the complex field and in all finite dimensions `a, b, c`: a channel is its Choi matrix `J = sum_ij |i><j| (x) Phi(|i><j|)` (positive semidefinite = completely positive; `sum_k J(i,k)(j,k) = delta_ij` = trace preserving); PPT = positivity of the partial transpose on the output; `comp` is the Choi matrix of `Psi . Phi` computed from the Choi matrices (`Phi: M_a -> M_b`, `Psi: M_b -> M_c` are "compatible" when the middle dimension matches); entanglement breaking = separable Choi matrix, a finite sum of `PSD (x) PSD` terms.
+- `Claim` does not assume the composition is PPT and does not assume anything beyond the two PPT channels, as in the Statement. Degenerate dimensions (`b = 0` or `c = 0` with `a > 0`) have no channels and are vacuous.
+- Not encoded: the real-field variant (it is false and is not claimed), and infinite-dimensional channels.
 
 ## References
 - Christandl, Müller-Hermes & Wolf, 'When Do Composed Maps Become Entanglement Breaking?', Annales Henri Poincaré (2019) (https://arxiv.org/abs/1807.01266)
