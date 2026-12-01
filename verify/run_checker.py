@@ -70,11 +70,17 @@ def main():
         except (ValueError, OSError): pass
         # RLIMIT_NPROC counts every process of this uid (CI runners already have many), so allow
         # the processes that exist now plus a.nproc more for the checker.
-        try:
-            uid = os.getuid()
-            have = sum(1 for d in os.listdir('/proc') if d.isdigit() and os.stat('/proc/' + d).st_uid == uid) if os.path.isdir('/proc') else 0
-        except OSError:
-            have = 0
+        uid, have = os.getuid(), 0
+        if os.path.isdir('/proc'):
+            for d in os.listdir('/proc'):
+                if not d.isdigit():
+                    continue
+                try:
+                    if os.stat('/proc/' + d).st_uid == uid:
+                        have += 1
+                except OSError:
+                    pass  # process exited while counting
+        have += 16  # headroom for sudo/unshare/setpriv in the chain
         try: resource.setrlimit(resource.RLIMIT_NPROC, (have + a.nproc, have + a.nproc))
         except (ValueError, OSError, AttributeError): pass
     with tempfile.TemporaryDirectory() as tmp:
