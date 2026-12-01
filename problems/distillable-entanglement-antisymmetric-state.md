@@ -8,9 +8,9 @@ source:
   url: "https://openquantumproblems.com/p/E17"
   license: "CC BY 4.0 (content; code MIT)"
   original_ref: ""
-verification: reviewed
+verification_required: reviewed
 contract: "A complete written proof, accepted after independent review (a Lean proof is welcome but not required), of the exact LOCC distillable entanglement of the antisymmetric state for at least d=3 (protocol plus converse), or of the large-d limit of d times that quantity."
-status: open
+problem_status: open
 status_note: ""
 difficulty: 70
 points: 70
@@ -25,6 +25,10 @@ references:
 activity: []
 credit: null
 added: 2026-11-30
+verified_by: none
+submissions: []
+protocol_version: 1
+statement_frozen: 2026-11-30
 ---
 
 ## Statement

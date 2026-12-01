@@ -8,9 +8,9 @@ source:
   url: "https://openquantumproblems.com/p/A49"
   license: "CC BY 4.0 (content; code MIT)"
   original_ref: ""
-verification: certified
+verification_required: certified
 contract: "An exact construction or exact infeasibility certificate that settles whether the maximal dimension of a seven-qubit code detecting all single-qubit errors is 24, 25 or 26, with a public checker script."
-status: open
+problem_status: open
 status_note: ""
 difficulty: 55
 points: 55
@@ -22,6 +22,10 @@ references:
 activity: []
 credit: null
 added: 2026-11-30
+verified_by: none
+submissions: []
+protocol_version: 1
+statement_frozen: 2026-11-30
 ---
 
 ## Statement

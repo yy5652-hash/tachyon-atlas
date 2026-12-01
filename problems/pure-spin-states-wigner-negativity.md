@@ -8,9 +8,9 @@ source:
   url: "https://openquantumproblems.com/p/F18"
   license: "CC BY 4.0 (content; code MIT)"
   original_ref: "Davis, Kumari, Mann and Ghose (2021) and Davis, Hennigar, Mann and Ghose (2023), as reported by Kam (2026)"
-verification: lean
+verification_required: lean
 contract: "A Lean-checked proof that every pure spin state has a negative SU(2) Wigner function somewhere on the sphere, for all spin values, or an explicit counterexample."
-status: claimed
+problem_status: claimed_resolved
 status_note: "Xiuzhi Yang claims a solution in \"Spherical Wigner Negativity of Pure Spin States\" (GitHub manuscript, 24 November 2026); this is a claim not independently verified here."
 difficulty: 55
 points: 55
@@ -26,6 +26,10 @@ references:
 activity: []
 credit: null
 added: 2026-11-30
+verified_by: none
+submissions: []
+protocol_version: 1
+statement_frozen: 2026-11-30
 ---
 
 ## Statement

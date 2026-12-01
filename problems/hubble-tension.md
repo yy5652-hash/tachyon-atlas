@@ -8,9 +8,9 @@ source:
   url: "https://en.wikipedia.org/wiki/List_of_unsolved_problems_in_physics#Cosmology_and_general_relativity"
   license: "link-only"
   original_ref: ""
-verification: reviewed
+verification_required: reviewed
 contract: "A referee-accepted argument that the early- versus late-universe Hubble constant discrepancy is due to identified systematics or to a specified, tested extension of LambdaCDM. Never marked solved automatically."
-status: open
+problem_status: open
 status_note: ""
 difficulty: 70
 points: 70
@@ -22,6 +22,10 @@ references:
 activity: []
 credit: null
 added: 2026-11-30
+verified_by: none
+submissions: []
+protocol_version: 1
+statement_frozen: 2026-11-30
 ---
 
 ## Statement

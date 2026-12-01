@@ -8,9 +8,9 @@ source:
   url: "https://openquantumproblems.com/p/B17"
   license: "CC BY 4.0 (content; code MIT)"
   original_ref: "Lieb, open problem in Aizenman's list of open problems in mathematical physics, 27 January 1999"
-verification: lean
+verification_required: lean
 contract: "A Lean-checked proof that the square-lattice spin-1/2 Heisenberg antiferromagnet has strictly positive staggered magnetization in the thermodynamic limit, at the isotropic point."
-status: claimed
+problem_status: claimed_resolved
 status_note: "Chadha, Wang, Nosov, Scheer and Khalaf, arXiv:2611.03241v1 (2026 preprint), claim a bootstrap proof; this is a claim and has not been independently verified."
 difficulty: 90
 points: 90
@@ -21,6 +21,10 @@ references:
 activity: []
 credit: null
 added: 2026-11-30
+verified_by: none
+submissions: []
+protocol_version: 1
+statement_frozen: 2026-11-30
 ---
 
 ## Statement

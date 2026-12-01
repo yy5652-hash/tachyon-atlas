@@ -8,9 +8,9 @@ source:
   url: "https://openquantumproblems.com/p/B6"
   license: "CC BY 4.0 (content; code MIT)"
   original_ref: ""
-verification: reviewed
+verification_required: reviewed
 contract: "A referee-accepted derivation of diffusive hydrodynamics with a finite positive diffusion constant for a concrete nonintegrable quantum lattice model with an explicit conserved density. Never marked solved automatically."
-status: open
+problem_status: open
 status_note: ""
 difficulty: 90
 points: 90
@@ -22,6 +22,10 @@ references:
 activity: []
 credit: null
 added: 2026-11-30
+verified_by: none
+submissions: []
+protocol_version: 1
+statement_frozen: 2026-11-30
 ---
 
 ## Statement

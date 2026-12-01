@@ -8,9 +8,9 @@ source:
   url: "https://openquantumproblems.com/p/N12"
   license: "CC BY 4.0 (content; code MIT)"
   original_ref: ""
-verification: lean
+verification_required: lean
 contract: "A Lean-checked proof that every entangled bipartite state yields Bell-nonlocal statistics on finitely many copies with collective local measurements, or a proof that some entangled state stays local for all numbers of copies."
-status: open
+problem_status: open
 status_note: ""
 difficulty: 85
 points: 85
@@ -22,6 +22,10 @@ references:
 activity: []
 credit: null
 added: 2026-11-30
+verified_by: none
+submissions: []
+protocol_version: 1
+statement_frozen: 2026-11-30
 ---
 
 ## Statement

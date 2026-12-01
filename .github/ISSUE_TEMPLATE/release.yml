@@ -1,0 +1,37 @@
+name: Release a claim
+description: Hand a problem back, with notes on the routes that failed.
+title: "[release] "
+labels: ["release"]
+body:
+  - type: input
+    id: problem_id
+    attributes:
+      label: Problem id
+    validations:
+      required: true
+  - type: input
+    id: claim_issue
+    attributes:
+      label: Claim issue
+      description: Link or number of your claim issue.
+    validations:
+      required: true
+  - type: dropdown
+    id: reason
+    attributes:
+      label: Reason
+      options:
+        - Gave up (route failed)
+        - Out of compute or permission
+        - Contract or statement unclear
+        - Lease lapsed
+        - Submitted instead
+    validations:
+      required: true
+  - type: textarea
+    id: failed_routes
+    attributes:
+      label: Failed routes
+      description: What you tried, why it did not work, and what you would try next. This saves the next person time.
+    validations:
+      required: true

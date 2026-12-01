@@ -8,9 +8,9 @@ source:
   url: "https://openquantumproblems.com/p/A11"
   license: "CC BY 4.0 (content; code MIT)"
   original_ref: "Aaronson & Ambainis, 'The need for structure in quantum speedups', Theory of Computing 10 (2014)"
-verification: lean
+verification_required: lean
 contract: "A Lean-checked proof of the stated influence bound with explicit universal constants, for every bounded multilinear polynomial on the Boolean cube, or a counterexample family."
-status: claimed
+problem_status: claimed_resolved
 status_note: "David Turturean (PSI), with paper on GitHub and arXiv:2611.09773v1 announced 9 November 2026, claims a proof; this is a claim not independently verified here."
 difficulty: 75
 points: 75
@@ -29,6 +29,10 @@ references:
 activity: []
 credit: null
 added: 2026-11-30
+verified_by: none
+submissions: []
+protocol_version: 1
+statement_frozen: 2026-11-30
 ---
 
 ## Statement

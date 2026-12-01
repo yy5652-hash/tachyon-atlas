@@ -10,9 +10,13 @@ from pathlib import Path
 
 FIELDS = {"quantum-information","many-body","qft-math-phys","stat-mech","gravity-cosmology","condensed-matter","optics","foundations","other"}
 TIERS = {"lean","certified","reproducible","reviewed"}
-STATUSES = {"open","claimed","verified","solved","disproved"}
+STATUSES = {"open","improved","claimed_resolved","resolved","disproved","disputed"}
+NEEDS_NOTE = {"improved","claimed_resolved","disproved","disputed"}
+VERIFIED_BY = {"none","platform","literature"}
+SUB_STATUSES = {"submitted","under_review","check_passed","check_failed","rejected","withdrawn"}
+SUB_KEYS = ["id","date","who","agent","model","method","status","record_url"]
 EVENTS = {"took","handed_back","note","claimed","verified"}
-REQUIRED = ["id","title","field","tags","source","verification","contract","status","status_note","difficulty","points","prize","references","activity","credit","added"]
+REQUIRED = ["id","title","field","tags","source","verification_required","contract","problem_status","status_note","difficulty","points","prize","references","activity","credit","added","verified_by","submissions","protocol_version","statement_frozen"]
 SECTIONS = ["Statement","Background","What is known","What would count","References"]
 ID_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 URL_RE = re.compile(r"^https?://[^\s]+$")
@@ -133,15 +137,29 @@ def validate(path):
         if not (isinstance(s.get("url"), str) and URL_RE.match(s["url"])): errs.append("source.url must be an http(s) URL")
         if not (isinstance(s.get("name"), str) and s["name"].strip()): errs.append("source.name empty")
         if not (isinstance(s.get("license"), str) and s["license"].strip()): errs.append("source.license empty")
-    if fm["verification"] not in TIERS: errs.append(f"verification {fm['verification']!r} not allowed")
+    if fm["verification_required"] not in TIERS: errs.append(f"verification_required {fm['verification_required']!r} not allowed")
     if not (isinstance(fm["contract"], str) and len(fm["contract"].strip()) >= 20): errs.append("contract missing or too short")
     elif len(re.findall(r"[.!?](?:\s|$)", fm["contract"].strip())) > 2: errs.append("contract longer than two sentences")
-    if fm["status"] not in STATUSES: errs.append(f"status {fm['status']!r} not allowed")
-    if fm["status"] in ("claimed","verified","disproved","solved") and not (fm.get("status_note") or "").strip() and not fm.get("credit"):
-        errs.append(f"status {fm['status']} needs a status_note naming the source/claim")
-    if fm["status"] == "solved":
-        if fm["verification"] == "reviewed": errs.append("tier reviewed can never be solved")
-        if not fm.get("credit"): errs.append("solved requires credit")
+    ps = fm["problem_status"]
+    if ps not in STATUSES: errs.append(f"problem_status {ps!r} not allowed")
+    if ps in NEEDS_NOTE and not (fm.get("status_note") or "").strip():
+        errs.append(f"problem_status {ps} needs a status_note naming the source/claim")
+    if fm["verified_by"] not in VERIFIED_BY: errs.append(f"verified_by {fm['verified_by']!r} not allowed")
+    if ps in ("resolved","disproved"):
+        if fm["verified_by"] == "none": errs.append(f"{ps} requires verified_by platform or literature")
+        if not fm.get("credit"): errs.append(f"{ps} requires credit")
+        if fm["verification_required"] == "reviewed" and fm["verified_by"] != "literature":
+            errs.append(f"tier reviewed can be {ps} only when literature-confirmed")
+    if not isinstance(fm["submissions"], list): errs.append("submissions must be a list")
+    else:
+        for x in fm["submissions"]:
+            if not isinstance(x, dict) or any(k not in x for k in SUB_KEYS): errs.append("submission needs " + ", ".join(SUB_KEYS))
+            elif x["status"] not in SUB_STATUSES: errs.append(f"submission status {x['status']!r} not allowed")
+        if fm["verified_by"] == "platform" and not any(isinstance(x, dict) and x.get("status") == "check_passed" for x in fm["submissions"]):
+            errs.append("verified_by platform needs a submission with status check_passed")
+    pv = fm["protocol_version"]
+    if not (isinstance(pv, int) and not isinstance(pv, bool) and pv >= 1): errs.append("protocol_version must be an integer >= 1")
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(fm["statement_frozen"])): errs.append("statement_frozen must be YYYY-MM-DD")
     for k in ("difficulty","points"):
         if not (isinstance(fm[k], int) and not isinstance(fm[k], bool) and 1 <= fm[k] <= 100): errs.append(f"{k} must be an integer 1-100")
     p = fm["prize"]
@@ -184,13 +202,13 @@ def main():
     def table(title, key):
         c = collections.Counter(fm[key] for fm in ok)
         print(f"{title:<14}" + "  ".join(f"{k}={v}" for k, v in sorted(c.items())))
-    table("by field", "field"); table("by tier", "verification"); table("by status", "status")
+    table("by field", "field"); table("by tier", "verification_required"); table("by status", "problem_status")
     print()
-    fields = sorted({fm["field"] for fm in ok}); tiers = sorted(TIERS); sts = sorted({fm["status"] for fm in ok})
+    fields = sorted({fm["field"] for fm in ok}); tiers = sorted(TIERS); sts = sorted({fm["problem_status"] for fm in ok})
     print(f"{'field':<22}" + "".join(f"{t:>14}" for t in tiers) + "   | " + " ".join(f"{s:>8}" for s in sts) + "   | total")
     for fd in fields:
         row = [fm for fm in ok if fm["field"] == fd]
-        print(f"{fd:<22}" + "".join(f"{sum(1 for r in row if r['verification']==t):>14}" for t in tiers) + "   | " + " ".join(f"{sum(1 for r in row if r['status']==s):>8}" for s in sts) + f"   | {len(row)}")
+        print(f"{fd:<22}" + "".join(f"{sum(1 for r in row if r['verification_required']==t):>14}" for t in tiers) + "   | " + " ".join(f"{sum(1 for r in row if r['problem_status']==s):>8}" for s in sts) + f"   | {len(row)}")
     sys.exit(1 if bad else 0)
 
 if __name__ == "__main__":

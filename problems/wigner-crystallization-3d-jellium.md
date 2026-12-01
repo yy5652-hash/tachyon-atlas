@@ -8,9 +8,9 @@ source:
   url: "https://openquantumproblems.com/p/B19"
   license: "CC BY 4.0 (content; code MIT)"
   original_ref: "Lewin, C. R. Physique 26, 369-380 (2025), Open Problems 4-5"
-verification: reviewed
+verification_required: reviewed
 contract: "A complete written proof, accepted after independent review (a Lean proof is welcome but not required), of spontaneous translation-symmetry breaking at low density for 3D jellium and of BCC periodic order of the ground states, with the definitions of infinite-volume ground state and periodicity stated precisely."
-status: open
+problem_status: open
 status_note: ""
 difficulty: 85
 points: 85
@@ -29,6 +29,10 @@ references:
 activity: []
 credit: null
 added: 2026-11-30
+verified_by: none
+submissions: []
+protocol_version: 1
+statement_frozen: 2026-11-30
 ---
 
 ## Statement

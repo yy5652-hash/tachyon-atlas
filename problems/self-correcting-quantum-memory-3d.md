@@ -8,9 +8,9 @@ source:
   url: "https://openquantumproblems.com/p/B16"
   license: "CC BY 4.0 (content; code MIT)"
   original_ref: ""
-verification: reviewed
+verification_required: reviewed
 contract: "A construction of a family of local 3D Hamiltonians encoding a qubit, with a complete written proof, accepted after independent review (a Lean proof is welcome but not required), that passive thermal dynamics at fixed positive temperature preserves the information for super-polynomial time in the system size."
-status: claimed
+problem_status: claimed_resolved
 status_note: "Balasubramanian, Davydova and Lin (arXiv:2605.10943v1) claim a 3D passive self-correcting memory with exponential lifetime at low temperature; this is a claim not independently verified."
 difficulty: 85
 points: 85
@@ -28,6 +28,10 @@ references:
 activity: []
 credit: null
 added: 2026-11-30
+verified_by: none
+submissions: []
+protocol_version: 1
+statement_frozen: 2026-11-30
 ---
 
 ## Statement

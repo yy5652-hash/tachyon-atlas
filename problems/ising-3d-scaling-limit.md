@@ -8,9 +8,9 @@ source:
   url: "https://openquantumproblems.com/p/R4"
   license: "CC BY 4.0 (content; code MIT)"
   original_ref: ""
-verification: reviewed
+verification_required: reviewed
 contract: "A referee-accepted proof that the critical 3D Ising scaling limit exists, is non-Gaussian and is rotation and conformally invariant. Never marked solved automatically."
-status: open
+problem_status: open
 status_note: ""
 difficulty: 88
 points: 88
@@ -24,6 +24,10 @@ references:
 activity: []
 credit: null
 added: 2026-11-30
+verified_by: none
+submissions: []
+protocol_version: 1
+statement_frozen: 2026-11-30
 ---
 
 ## Statement

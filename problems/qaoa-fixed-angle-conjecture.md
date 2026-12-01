@@ -8,9 +8,9 @@ source:
   url: "https://openquantumproblems.com/p/A45"
   license: "CC BY 4.0 (content; code MIT)"
   original_ref: "Wurtz and Love (2021); Wurtz and Lykov (2021, naming and testing)"
-verification: certified
+verification_required: certified
 contract: "A proof or certified computation (exact or interval-arithmetic, with a public checker) of the fixed-angle approximation guarantee for depth p=3 on all 3-regular graphs, or an explicit 3-regular counterexample with an exactly certified value. Floating-point numerics alone never mark the conjecture as solved."
-status: open
+problem_status: open
 status_note: ""
 difficulty: 60
 points: 60
@@ -25,6 +25,10 @@ references:
 activity: []
 credit: null
 added: 2026-11-30
+verified_by: none
+submissions: []
+protocol_version: 1
+statement_frozen: 2026-11-30
 ---
 
 ## Statement

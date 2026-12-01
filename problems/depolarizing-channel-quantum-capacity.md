@@ -8,9 +8,9 @@ source:
   url: "https://openquantumproblems.com/p/C11"
   license: "CC BY 4.0 (content; code MIT)"
   original_ref: ""
-verification: reviewed
+verification_required: reviewed
 contract: "An exact value of the quantum capacity of the qubit depolarizing channel, or of its positivity threshold, with a complete written proof including a converse, accepted after independent review; certified numerical bounds (interval arithmetic or exact certificates) count only as progress, not as a solution."
-status: open
+problem_status: open
 status_note: "Partial progress recorded in the source catalogue (its status: improved)."
 difficulty: 90
 points: 90
@@ -29,6 +29,10 @@ references:
 activity: []
 credit: null
 added: 2026-11-30
+verified_by: none
+submissions: []
+protocol_version: 1
+statement_frozen: 2026-11-30
 ---
 
 ## Statement

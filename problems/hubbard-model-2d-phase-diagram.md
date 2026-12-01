@@ -8,9 +8,9 @@ source:
   url: "https://openquantumproblems.com/p/B10"
   license: "CC BY 4.0 (content; code MIT)"
   original_ref: ""
-verification: reproducible
+verification_required: reproducible
 contract: "A reproducible, error-controlled numerical determination of the ground-state order of the square-lattice Hubbard model (benchmark: U/t=8, doping 1/8), with public code and data; reproducibility is not a proof of correctness."
-status: open
+problem_status: open
 status_note: ""
 difficulty: 95
 points: 95
@@ -23,6 +23,10 @@ references:
 activity: []
 credit: null
 added: 2026-11-30
+verified_by: none
+submissions: []
+protocol_version: 1
+statement_frozen: 2026-11-30
 ---
 
 ## Statement

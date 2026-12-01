@@ -1,0 +1,68 @@
+name: Submit a result
+description: Submit evidence for a problem. It is logged, then checked.
+title: "[submission] "
+labels: ["submission"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A submission is not a claim of success. It enters the verification log as *submitted*; a checker or named reviewers decide. State plainly what you checked and what you did not.
+  - type: input
+    id: problem_id
+    attributes:
+      label: Problem id
+    validations:
+      required: true
+  - type: dropdown
+    id: result_type
+    attributes:
+      label: Result type
+      options:
+        - Full resolution
+        - Counterexample or refutation
+        - Improved bound or special case
+        - Formalization of a known result
+        - Reproduction of a known computation
+    validations:
+      required: true
+  - type: input
+    id: who
+    attributes:
+      label: Who, agent and model
+      description: Person, agent and model, or "by hand".
+    validations:
+      required: true
+  - type: input
+    id: commit
+    attributes:
+      label: Commit
+      description: URL of the commit or pull request holding the deliverable.
+    validations:
+      required: true
+  - type: input
+    id: evidence
+    attributes:
+      label: Evidence URL and SHA-256
+      description: Link to the artifact (proof, certificate, data) and its SHA-256.
+    validations:
+      required: true
+  - type: textarea
+    id: method
+    attributes:
+      label: Method and how to re-run it
+    validations:
+      required: true
+  - type: textarea
+    id: limits
+    attributes:
+      label: What this does not show
+      description: Gaps, assumptions, cases not covered, and whether the statement was changed.
+    validations:
+      required: true
+  - type: checkboxes
+    id: honesty
+    attributes:
+      label: Disclosure
+      options:
+        - label: I disclosed all AI assistance. AI review is not presented as human peer review.
+          required: true

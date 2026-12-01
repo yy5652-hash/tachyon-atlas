@@ -8,9 +8,9 @@ source:
   url: "https://openquantumproblems.com/p/M13"
   license: "CC BY 4.0 (content; code MIT)"
   original_ref: ""
-verification: reviewed
+verification_required: reviewed
 contract: "A complete written proof or disproof, accepted after independent review (a Lean proof is welcome but not required), that the sharp constant in the three-dimensional first-moment Lieb-Thirring inequality equals its semiclassical value; improved bounds alone do not count."
-status: open
+problem_status: open
 status_note: ""
 difficulty: 80
 points: 80
@@ -22,6 +22,10 @@ references:
 activity: []
 credit: null
 added: 2026-11-30
+verified_by: none
+submissions: []
+protocol_version: 1
+statement_frozen: 2026-11-30
 ---
 
 ## Statement

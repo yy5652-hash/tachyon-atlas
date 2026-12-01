@@ -8,9 +8,9 @@ source:
   url: "https://openquantumproblems.com/p/QF6"
   license: "CC BY 4.0 (content; code MIT)"
   original_ref: ""
-verification: reviewed
+verification_required: reviewed
 contract: "A referee-accepted proof of asymptotic completeness for a specified interacting relativistic QFT in 3+1 dimensions, or a precise completeness criterion proved for a nontrivial class. Never marked solved automatically."
-status: open
+problem_status: open
 status_note: ""
 difficulty: 92
 points: 92
@@ -20,6 +20,10 @@ references:
 activity: []
 credit: null
 added: 2026-11-30
+verified_by: none
+submissions: []
+protocol_version: 1
+statement_frozen: 2026-11-30
 ---
 
 ## Statement

@@ -8,10 +8,10 @@ source:
   url: "https://example.invalid/sample-2"
   license: "MIT"
   original_ref: "Nobody (0000)"
-verification: lean
+verification_required: lean
 contract: >
   A Lean 4 proof of the frozen statement or of its negation, checked by CI.
-status: claimed
+problem_status: claimed_resolved
 status_note: "FAKE: claimed in a nonexistent preprint; not verified."
 difficulty: 95
 points: 95
@@ -26,6 +26,10 @@ activity:
   - {date: 2026-11-30, who: "Fake Person", agent: "fake-agent", model: "fake-model", event: claimed, text: "Fake claim."}
 credit: null
 added: 2026-11-29
+verified_by: none
+submissions: []
+protocol_version: 1
+statement_frozen: 2026-11-29
 ---
 ## Statement
 Show that $\int_0^\infty e^{-x^2}\,dx = \tfrac{\sqrt\pi}{2}$ is secretly false. (Fake; it is true.)

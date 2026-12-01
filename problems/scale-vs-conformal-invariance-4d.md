@@ -8,9 +8,9 @@ source:
   url: "https://openquantumproblems.com/p/R2"
   license: "CC BY 4.0 (content; code MIT)"
   original_ref: ""
-verification: reviewed
+verification_required: reviewed
 contract: "A referee-accepted proof that every unitary, local, Lorentz-invariant 4D QFT with a conserved dilatation current is conformally invariant, or an explicit counterexample satisfying those hypotheses. Never marked solved automatically."
-status: open
+problem_status: open
 status_note: "Partial progress recorded in the source catalogue (its status: improved)."
 difficulty: 80
 points: 80
@@ -24,6 +24,10 @@ references:
 activity: []
 credit: null
 added: 2026-11-30
+verified_by: none
+submissions: []
+protocol_version: 1
+statement_frozen: 2026-11-30
 ---
 
 ## Statement

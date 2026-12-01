@@ -8,9 +8,9 @@ source:
   url: "https://openquantumproblems.com/p/N1"
   license: "CC BY 4.0 (content; code MIT)"
   original_ref: ""
-verification: lean
+verification_required: lean
 contract: "A Lean-checked proof that SIC-POVMs exist in every finite dimension, or a dimension where they provably do not; checking finitely many dimensions does not count."
-status: claimed
+problem_status: claimed_resolved
 status_note: "Radchenko and Wheeler, \"Stark units for real quadratic fields and reciprocity laws\" (manuscript on the first author's website, not on arXiv), claim a resolution; this is a claim not independently verified."
 difficulty: 88
 points: 88
@@ -28,6 +28,10 @@ references:
 activity: []
 credit: null
 added: 2026-11-30
+verified_by: none
+submissions: []
+protocol_version: 1
+statement_frozen: 2026-11-30
 ---
 
 ## Statement

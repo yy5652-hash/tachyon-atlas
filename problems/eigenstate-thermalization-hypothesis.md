@@ -8,9 +8,9 @@ source:
   url: "https://openquantumproblems.com/p/B4"
   license: "CC BY 4.0 (content; code MIT)"
   original_ref: ""
-verification: reviewed
+verification_required: reviewed
 contract: "A referee-accepted derivation of quantitative ETH estimates for an explicitly specified nonintegrable local Hamiltonian and class of observables, distinguishing strong from weak ETH. Never marked solved automatically."
-status: open
+problem_status: open
 status_note: ""
 difficulty: 85
 points: 85
@@ -23,6 +23,10 @@ references:
 activity: []
 credit: null
 added: 2026-11-30
+verified_by: none
+submissions: []
+protocol_version: 1
+statement_frozen: 2026-11-30
 ---
 
 ## Statement

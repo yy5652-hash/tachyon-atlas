@@ -8,9 +8,9 @@ source:
   url: "https://openquantumproblems.com/p/M1"
   license: "CC BY 4.0 (content; code MIT)"
   original_ref: "Due to Lieb in the 1980s; for atoms, Problem 9 of Simon's 2000 list (\"Schrodinger operators in the twenty-first century\"); molecular form is Open Problem 1 in Lewin, C. R. Physique 26, 369-380 (2025)."
-verification: reviewed
+verification_required: reviewed
 contract: "A complete written proof, accepted after independent review (a Lean proof is welcome but not required), that the maximal number of electrons bound by M nuclei of total charge Z is at most Z plus a constant times M, uniformly in charges and positions."
-status: claimed
+problem_status: claimed_resolved
 status_note: "OpenAI (GitHub OpenAI Math Release manuscript \"Uniform excess charge for Coulomb molecules and the outer radius of neutral atoms,\" dated 24 September 2026, public 6 October 2026) claims the result; this is a claim not independently verified."
 difficulty: 80
 points: 80
@@ -27,6 +27,10 @@ references:
 activity: []
 credit: null
 added: 2026-11-30
+verified_by: none
+submissions: []
+protocol_version: 1
+statement_frozen: 2026-11-30
 ---
 
 ## Statement

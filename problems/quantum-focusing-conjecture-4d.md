@@ -8,9 +8,9 @@ source:
   url: "https://openquantumproblems.com/p/G6"
   license: "CC BY 4.0 (content; code MIT)"
   original_ref: "Bousso, Fisher, Leichenauer and Wall, \"Quantum focusing conjecture\", PRD 93 (2016), arXiv:1506.02669"
-verification: reviewed
+verification_required: reviewed
 contract: "A referee-accepted proof of the quantum focusing inequality for Einstein gravity coupled to free fields or a CFT in four dimensions, or an explicit counterexample within that regime. Never marked solved automatically."
-status: open
+problem_status: open
 status_note: ""
 difficulty: 88
 points: 88
@@ -29,6 +29,10 @@ references:
 activity: []
 credit: null
 added: 2026-11-30
+verified_by: none
+submissions: []
+protocol_version: 1
+statement_frozen: 2026-11-30
 ---
 
 ## Statement

@@ -8,9 +8,9 @@ source:
   url: "https://openquantumproblems.com/p/QG1"
   license: "CC BY 4.0 (content; code MIT)"
   original_ref: ""
-verification: certified
+verification_required: certified
 contract: "An exact seven-loop computation (integrand plus integrated divergence coefficient, with a public checker) deciding whether the D^8 R^4 logarithmic divergence of the four-graviton amplitude vanishes."
-status: open
+problem_status: open
 status_note: ""
 difficulty: 80
 points: 80
@@ -25,6 +25,10 @@ references:
 activity: []
 credit: null
 added: 2026-11-30
+verified_by: none
+submissions: []
+protocol_version: 1
+statement_frozen: 2026-11-30
 ---
 
 ## Statement

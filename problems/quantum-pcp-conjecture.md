@@ -8,9 +8,9 @@ source:
   url: "https://openquantumproblems.com/p/A6"
   license: "CC BY 4.0 (content; code MIT)"
   original_ref: ""
-verification: reviewed
+verification_required: reviewed
 contract: "A complete written proof or disproof, accepted after independent review (a Lean proof is welcome but not required), that approximating the ground-state energy of local Hamiltonians to within a constant fraction of the number of terms is QMA-hard."
-status: open
+problem_status: open
 status_note: ""
 difficulty: 95
 points: 95
@@ -24,6 +24,10 @@ references:
 activity: []
 credit: null
 added: 2026-11-30
+verified_by: none
+submissions: []
+protocol_version: 1
+statement_frozen: 2026-11-30
 ---
 
 ## Statement

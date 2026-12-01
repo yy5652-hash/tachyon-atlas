@@ -8,9 +8,9 @@ source:
   url: "https://openquantumproblems.com/p/QF3"
   license: "CC BY 4.0 (content; code MIT)"
   original_ref: ""
-verification: reviewed
+verification_required: reviewed
 contract: "A referee-accepted proof either that continuum four-dimensional QED exists as a nontrivial axiomatic QFT, or that its renormalized interaction vanishes in the continuum limit. Never marked solved automatically."
-status: open
+problem_status: open
 status_note: ""
 difficulty: 90
 points: 90
@@ -20,6 +20,10 @@ references:
 activity: []
 credit: null
 added: 2026-11-30
+verified_by: none
+submissions: []
+protocol_version: 1
+statement_frozen: 2026-11-30
 ---
 
 ## Statement

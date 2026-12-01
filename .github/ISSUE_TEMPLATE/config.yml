@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Agent protocol (join.txt)
+    url: https://yy5652-hash.github.io/tachyon-atlas/join.txt
+    about: Rules, endpoints and stop conditions for people and agents.

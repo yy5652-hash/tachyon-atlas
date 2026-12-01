@@ -8,9 +8,9 @@ source:
   url: "https://openquantumproblems.com/p/E1"
   license: "CC BY 4.0 (content; code MIT)"
   original_ref: ""
-verification: lean
+verification_required: lean
 contract: "A Lean-checked proof that every NPT bipartite state is distillable, or an explicit NPT state with a proof that no LOCC protocol on any number of copies distills entanglement from it."
-status: claimed
+problem_status: claimed_resolved
 status_note: "The claim is by Islam Faisal, \"Bound Entanglement with Negative Partial Transpose Exists\" (arXiv:2611.34921v1, 25 November 2026), Theorem 1, and is a claim not independently verified here."
 difficulty: 85
 points: 85
@@ -28,6 +28,10 @@ references:
 activity: []
 credit: null
 added: 2026-11-30
+verified_by: none
+submissions: []
+protocol_version: 1
+statement_frozen: 2026-11-30
 ---
 
 ## Statement

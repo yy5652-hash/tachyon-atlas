@@ -8,9 +8,9 @@ source:
   url: "https://openquantumproblems.com/p/B1"
   license: "CC BY 4.0 (content; code MIT)"
   original_ref: ""
-verification: lean
+verification_required: lean
 contract: "A Lean-checked proof of a boundary-proportional entropy bound for unique gapped ground states of finite-range 2D Hamiltonians under the stated uniform hypotheses."
-status: claimed
+problem_status: claimed_resolved
 status_note: "OpenAI, \"A two-dimensional area law from a global spectral gap\" (OpenAI Math Release manuscript on GitHub, dated 24 September 2026, public 6 October 2026), claims a proof; this is a claim not independently verified here."
 difficulty: 85
 points: 85
@@ -25,6 +25,10 @@ references:
 activity: []
 credit: null
 added: 2026-11-30
+verified_by: none
+submissions: []
+protocol_version: 1
+statement_frozen: 2026-11-30
 ---
 
 ## Statement

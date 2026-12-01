@@ -8,9 +8,9 @@ source:
   url: "https://openquantumproblems.com/p/N11"
   license: "CC BY 4.0 (content; code MIT)"
   original_ref: ""
-verification: certified
+verification_required: certified
 contract: "The exact critical visibility at which two-qubit Werner states become Bell-local under projective measurements (and separately for general POVMs), as a closed form or exact value with a proof or exact certificate and a public checker; interval-certified bounds count only as progress, not as a solution."
-status: open
+problem_status: open
 status_note: ""
 difficulty: 80
 points: 80
@@ -22,6 +22,10 @@ references:
 activity: []
 credit: null
 added: 2026-11-30
+verified_by: none
+submissions: []
+protocol_version: 1
+statement_frozen: 2026-11-30
 ---
 
 ## Statement

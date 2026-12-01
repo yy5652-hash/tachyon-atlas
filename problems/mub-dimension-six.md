@@ -8,9 +8,9 @@ source:
   url: "https://openquantumproblems.com/p/N2"
   license: "CC BY 4.0 (content; code MIT)"
   original_ref: ""
-verification: lean
+verification_required: lean
 contract: "A Lean-checked proof of the maximal number of pairwise mutually unbiased bases in dimension six (known: at least three), including an exact construction if four or more are claimed."
-status: claimed
+problem_status: claimed_resolved
 status_note: "Claimed by OpenAI (GitHub Math Release) and by Cárdenes Wuttig & Tindall (arXiv:2611.06917v1); these are claims not independently verified here."
 difficulty: 80
 points: 80
@@ -28,6 +28,10 @@ references:
 activity: []
 credit: null
 added: 2026-11-30
+verified_by: none
+submissions: []
+protocol_version: 1
+statement_frozen: 2026-11-30
 ---
 
 ## Statement

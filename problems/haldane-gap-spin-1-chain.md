@@ -8,9 +8,9 @@ source:
   url: "https://openquantumproblems.com/p/M5"
   license: "CC BY 4.0 (content; code MIT)"
   original_ref: ""
-verification: lean
+verification_required: lean
 contract: "A Lean-checked proof that the spin-1 Heisenberg antiferromagnetic chain has a spectral gap bounded away from zero uniformly in the chain length."
-status: claimed
+problem_status: claimed_resolved
 status_note: "OpenAI, \"The periodic spin-one Haldane gap\" (OpenAI Math Release manuscript, dated 24 September 2026; public 6 October 2026) claims a solution, but this is a claim not independently verified."
 difficulty: 80
 points: 80
@@ -26,6 +26,10 @@ references:
 activity: []
 credit: null
 added: 2026-11-30
+verified_by: none
+submissions: []
+protocol_version: 1
+statement_frozen: 2026-11-30
 ---
 
 ## Statement

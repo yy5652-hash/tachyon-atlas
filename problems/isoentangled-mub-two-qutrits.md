@@ -8,9 +8,9 @@ source:
   url: "https://qiqc-op.com/problem/op_01b6d53b3c2b1ef9/"
   license: "CC BY 4.0 (catalog content; code Apache-2.0)"
   original_ref: "Damski and Życzkowski, Sec. I (2026), arXiv:2611.18232"
-verification: certified
+verification_required: certified
 contract: "An exact construction of ten pairwise mutually unbiased bases of two qutrits whose vectors all share one entanglement spectrum, with a public exact checker, or a proof that none exists."
-status: open
+problem_status: open
 status_note: ""
 difficulty: 55
 points: 55
@@ -22,6 +22,10 @@ references:
 activity: []
 credit: null
 added: 2026-11-30
+verified_by: none
+submissions: []
+protocol_version: 1
+statement_frozen: 2026-11-30
 ---
 
 ## Statement

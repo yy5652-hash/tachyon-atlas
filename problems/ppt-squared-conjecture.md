@@ -8,9 +8,9 @@ source:
   url: "https://openquantumproblems.com/p/C12"
   license: "CC BY 4.0 (content; code MIT)"
   original_ref: "Problem G of the report of the 2012 Banff workshop \"Operator structures in quantum information theory\" (BIRS 12w5084)"
-verification: lean
+verification_required: lean
 contract: "A machine-checked proof that the composition of any two compatible PPT channels is entanglement breaking, or an explicit pair of complex finite-dimensional PPT channels (with a Lean-checked or exactly verified argument) whose composition is not."
-status: claimed
+problem_status: claimed_resolved
 status_note: "OpenAI, \"Entanglement with zero distillable secret key in local dimension ten\" (OpenAI Math Release, GitHub, public 6 October 2026), claims a counterexample; this is a claim, not independently verified."
 difficulty: 55
 points: 55
@@ -29,6 +29,10 @@ references:
 activity: []
 credit: null
 added: 2026-11-30
+verified_by: none
+submissions: []
+protocol_version: 1
+statement_frozen: 2026-11-30
 ---
 
 ## Statement

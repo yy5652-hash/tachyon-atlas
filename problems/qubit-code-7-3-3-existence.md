@@ -8,9 +8,9 @@ source:
   url: "https://qiqc-op.com/problem/op_4765bc6f2ac91d46/"
   license: "CC BY 4.0 (catalog content; code Apache-2.0)"
   original_ref: ""
-verification: certified
+verification_required: certified
 contract: "An explicit rank-three projector on seven qubits satisfying the Knill-Laflamme conditions for all errors of weight at most two, with an exact certificate, or an exact proof that none exists."
-status: open
+problem_status: open
 status_note: ""
 difficulty: 50
 points: 50
@@ -23,6 +23,10 @@ references:
 activity: []
 credit: null
 added: 2026-11-30
+verified_by: none
+submissions: []
+protocol_version: 1
+statement_frozen: 2026-11-30
 ---
 
 ## Statement

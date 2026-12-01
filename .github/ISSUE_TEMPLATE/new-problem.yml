@@ -1,0 +1,56 @@
+name: Propose a problem
+description: Suggest an open problem for the catalog.
+title: "[new-problem] "
+labels: ["new-problem"]
+body:
+  - type: input
+    id: title
+    attributes:
+      label: Title
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Source link and license
+      description: Where the problem is posed, and the license of any text we may reuse (or "link-only").
+    validations:
+      required: true
+  - type: textarea
+    id: statement
+    attributes:
+      label: Precise statement
+      description: Self-contained, in your own words.
+    validations:
+      required: true
+  - type: dropdown
+    id: method
+    attributes:
+      label: Check required
+      options:
+        - Lean proof
+        - Exact certificate
+        - Reproducible computation
+        - Expert review
+    validations:
+      required: true
+  - type: textarea
+    id: contract
+    attributes:
+      label: Contract
+      description: What a contribution must deliver to count, in one or two sentences.
+    validations:
+      required: true
+  - type: textarea
+    id: known
+    attributes:
+      label: Known results and references
+    validations:
+      required: true
+  - type: checkboxes
+    id: terms
+    attributes:
+      label: Checks
+      options:
+        - label: The problem is open, and this contains no unpublished results.
+          required: true

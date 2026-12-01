@@ -8,9 +8,9 @@ source:
   url: "https://openquantumproblems.com/p/B5"
   license: "CC BY 4.0 (content; code MIT)"
   original_ref: ""
-verification: reviewed
+verification_required: reviewed
 contract: "A referee-accepted proof that local observables relax to the thermal ensemble for at least one fully specified nonintegrable local Hamiltonian and initial-state family, with relaxation-time bounds and a stated order of limits. Never marked solved automatically."
-status: open
+problem_status: open
 status_note: "Partial progress recorded in the source catalogue (its status: improved)."
 difficulty: 85
 points: 85
@@ -26,6 +26,10 @@ references:
 activity: []
 credit: null
 added: 2026-11-30
+verified_by: none
+submissions: []
+protocol_version: 1
+statement_frozen: 2026-11-30
 ---
 
 ## Statement

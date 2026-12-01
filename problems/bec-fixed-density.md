@@ -8,9 +8,9 @@ source:
   url: "https://openquantumproblems.com/p/B13"
   license: "CC BY 4.0 (content; code MIT)"
   original_ref: ""
-verification: reviewed
+verification_required: reviewed
 contract: "A complete written proof, accepted after independent review (a Lean proof is welcome but not required), that the zero-temperature homogeneous 3D Bose gas at small fixed gas parameter has a one-body density matrix with largest eigenvalue at least cN, for the stated class of potentials including hard cores."
-status: open
+problem_status: open
 status_note: "Partial progress recorded in the source catalogue (its status: improved)."
 difficulty: 92
 points: 92
@@ -22,6 +22,10 @@ references:
 activity: []
 credit: null
 added: 2026-11-30
+verified_by: none
+submissions: []
+protocol_version: 1
+statement_frozen: 2026-11-30
 ---
 
 ## Statement

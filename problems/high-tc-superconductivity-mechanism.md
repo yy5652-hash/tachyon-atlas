@@ -8,9 +8,9 @@ source:
   url: "https://en.wikipedia.org/wiki/List_of_unsolved_problems_in_physics#Condensed_matter_physics"
   license: "link-only"
   original_ref: ""
-verification: reviewed
+verification_required: reviewed
 contract: "A referee-accepted argument identifying the pairing mechanism of cuprate superconductors, ideally via a minimal model whose solution reproduces the observed phase diagram. Never marked solved automatically."
-status: open
+problem_status: open
 status_note: ""
 difficulty: 97
 points: 97
@@ -21,6 +21,10 @@ references:
 activity: []
 credit: null
 added: 2026-11-30
+verified_by: none
+submissions: []
+protocol_version: 1
+statement_frozen: 2026-11-30
 ---
 
 ## Statement

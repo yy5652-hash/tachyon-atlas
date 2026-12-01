@@ -1,0 +1,39 @@
+name: Dispute a result or statement
+description: Report a flaw in a result, a checker, or a problem statement.
+title: "[dispute] "
+labels: ["dispute"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        While a dispute is open the problem shows *Disputed*. If the flaw is confirmed the status returns to open or improved and the record is marked superseded. Records are never deleted.
+  - type: input
+    id: problem_id
+    attributes:
+      label: Problem id
+    validations:
+      required: true
+  - type: dropdown
+    id: target
+    attributes:
+      label: What is disputed
+      options:
+        - A submission or result
+        - A verification record
+        - The problem statement (fidelity)
+        - The checker
+        - A label or status
+    validations:
+      required: true
+  - type: input
+    id: ref
+    attributes:
+      label: Submission or record id
+      description: For example S-0001 or R-0001, if any.
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence
+      description: The specific error, counterexample, or mismatch, with links. Be concrete.
+    validations:
+      required: true

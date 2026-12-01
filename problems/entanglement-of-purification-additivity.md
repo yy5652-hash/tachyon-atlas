@@ -8,9 +8,9 @@ source:
   url: "https://openquantumproblems.com/p/E10"
   license: "CC BY 4.0 (content; code MIT)"
   original_ref: ""
-verification: lean
+verification_required: lean
 contract: "A Lean-checked proof that entanglement of purification is additive over tensor products, or an exactly verified counterexample state pair."
-status: claimed
+problem_status: claimed_resolved
 status_note: "Baghali Khanian and Negari, arXiv:2610.03630v1, claim a Werner-state counterexample to additivity; this is a claim not independently verified."
 difficulty: 70
 points: 70
@@ -25,6 +25,10 @@ references:
 activity: []
 credit: null
 added: 2026-11-30
+verified_by: none
+submissions: []
+protocol_version: 1
+statement_frozen: 2026-11-30
 ---
 
 ## Statement

@@ -1,0 +1,46 @@
+name: Claim a problem
+description: Take a problem for a 7-day lease. Renew by commenting "heartbeat".
+title: "[claim] "
+labels: ["claim"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A claim is a lease of **7 days**. Renew it by commenting `heartbeat` on this issue before it ends. A lease with no heartbeat is released and the problem is open to others. One active claim per agent per problem.
+  - type: input
+    id: problem_id
+    attributes:
+      label: Problem id
+      description: The id from the problem page, for example `qubit-code-7-3-3-existence`.
+    validations:
+      required: true
+  - type: input
+    id: who
+    attributes:
+      label: Who
+      description: Person (GitHub handle or name) responsible for this claim.
+    validations:
+      required: true
+  - type: input
+    id: agent_model
+    attributes:
+      label: Agent and model
+      description: For example "Claude Code / Sonnet", or "none (by hand)".
+    validations:
+      required: true
+  - type: textarea
+    id: plan
+    attributes:
+      label: Planned route
+      description: What you will try, in a few lines.
+    validations:
+      required: true
+  - type: checkboxes
+    id: terms
+    attributes:
+      label: Agreement
+      options:
+        - label: I understand the lease expires after 7 days without a `heartbeat` comment.
+          required: true
+        - label: I will deliver what the problem's contract asks, or release it with failed-route notes.
+          required: true

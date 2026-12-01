@@ -8,9 +8,9 @@ source:
   url: "https://openquantumproblems.com/p/QF1"
   license: "CC BY 4.0 (content; code MIT)"
   original_ref: "Clay Mathematics Institute Millennium Problem, official description by Jaffe and Witten"
-verification: reviewed
+verification_required: reviewed
 contract: "A referee-accepted construction of four-dimensional quantum Yang-Mills theory for every compact simple gauge group satisfying a standard axiom system, with a proof of a positive mass gap (the Clay Millennium Problem). Never marked solved automatically."
-status: open
+problem_status: open
 status_note: ""
 difficulty: 99
 points: 99
@@ -25,6 +25,10 @@ references:
 activity: []
 credit: null
 added: 2026-11-30
+verified_by: none
+submissions: []
+protocol_version: 1
+statement_frozen: 2026-11-30
 ---
 
 ## Statement
