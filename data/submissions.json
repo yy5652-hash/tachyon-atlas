@@ -49,6 +49,31 @@
      "role": "acceptance test of the outside-contributor path"
     }
    ]
+  },
+  {
+   "id": "SUB-0003",
+   "problem": "warmup-cauchy-schwarz",
+   "issue": 8,
+   "url": "https://github.com/yy5652-hash/tachyon-atlas/issues/8",
+   "status": "received",
+   "date": "2026-12-01",
+   "author": "yy5652-hash",
+   "result_type": "Formalization of a known result",
+   "claim_id": "",
+   "protocol_version": 1,
+   "certificate_type": "Lean proof",
+   "statement_sha256": "3f60fd41e96737b9d54dfd0ffb720a56dc200abadd7d12e476e6adb81865a322",
+   "commit": "https://github.com/yy5652-hash/tachyon-atlas/pull/7",
+   "evidence_url": "https://github.com/yy5652-hash/tachyon-atlas/pull/7",
+   "evidence_sha256": "52962245b83492a5bd83305f7a6f75ce2e36a3a2c2f8490a923940bdd40e0c7c",
+   "contributors": [
+    {
+     "name": "Tachyon Atlas maintainers",
+     "kind": "human",
+     "ref": "@yy5652-hash",
+     "role": "binding test"
+    }
+   ]
   }
  ]
 }
