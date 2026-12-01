@@ -68,7 +68,14 @@ def main():
         except (ValueError, OSError): pass
         try: resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
         except (ValueError, OSError): pass
-        try: resource.setrlimit(resource.RLIMIT_NPROC, (a.nproc, a.nproc))
+        # RLIMIT_NPROC counts every process of this uid (CI runners already have many), so allow
+        # the processes that exist now plus a.nproc more for the checker.
+        try:
+            uid = os.getuid()
+            have = sum(1 for d in os.listdir('/proc') if d.isdigit() and os.stat('/proc/' + d).st_uid == uid) if os.path.isdir('/proc') else 0
+        except OSError:
+            have = 0
+        try: resource.setrlimit(resource.RLIMIT_NPROC, (have + a.nproc, have + a.nproc))
         except (ValueError, OSError, AttributeError): pass
     with tempfile.TemporaryDirectory() as tmp:
         shutil.copy(sub, Path(tmp) / "submission")
