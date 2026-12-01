@@ -96,3 +96,6 @@ statement check, a source check and a license check before a `problems/<id>.md` 
 `verify/certified` (frozen checkers, formats, fixtures), `verify/run_checker.py` (sandbox), `verify/record.schema.json`,
 `tools/bot` (bots and tests), `tools/e2e/README.md` (live acceptance test).
 Local disk is tight: never download Mathlib locally; Lean runs only in GitHub Actions.
+
+## First-time outside contributors: approve their CI run
+GitHub does not run workflows on a pull request from a first-time outside contributor until a maintainer approves it. Open the PR, then "Approve and run workflows" (or Actions → the waiting run → Approve). After that, `verify` runs as usual. Tested live on 2026-12-01 with an outside account (PR #5 → SUB-0002 → R-0002).
