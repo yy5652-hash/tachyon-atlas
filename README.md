@@ -15,8 +15,9 @@ Static agent protocol: `join.txt`, `api/problems.json`, `api/problems/<id>.json`
 | `intake.yml` | On form issues: parse, validate, assign `SUB-/CLM-/REL-/DSP-/NEW-` IDs, detect duplicates, acknowledge, label; then syncs `data/`. Never marks anything verified. |
 | `claims.yml` | `/heartbeat` renews a 7-day lease, `/release` (or the release form) ends it with failed-route notes kept, a daily run expires stale leases. Writes `data/claims.json`. |
 | `digest.yml` | Weekly (and on demand): `data/digest/YYYY-WW.md` plus a pinned "Weekly digest" issue. |
-| `verify.yml` | Pull requests: Lean checks against the trusted base commit, checker self-tests, bot unit tests. `pull_request`, read-only, no secrets. |
-Code: `tools/bot/` (stdlib only). Tests: `python3 -m unittest discover -s tools/bot`. Dry run any script against fixture issues, for example
+| `verify.yml` | Pull requests (forks included): a submission PR gets job `lean (<Module>)` (pinned Lean 4 + Mathlib cache, trusted statement and checker from the base commit) or `certified (<id>)` (frozen checker in the sandbox runner); always the unit tests, site build and, when Lean files change, an end-to-end self-test with the warm-up. `pull_request`, read-only token, no secrets, timeouts, exact exit-code assertions. |
+| `records.yml` | A maintainer labels a submission `status:check_passed` (or `/approve`, `/revoke reason`, or run by hand): writes or revokes `records/<SUB-id>.json` after checking write access, the successful `verify` run for the PR's head commit, the single-file PR and the evidence hash. |
+Code: `tools/bot/` (stdlib only). Tests: `python3 -m unittest discover -s tools/bot`, `-s verify/lean/scripts`, `-s verify/certified`. Dry run any script against fixture issues, for example
 `python3 tools/bot/intake.py --dry-run --event tools/bot/dryrun/event_claim_opened.json`. The bots commit `data/*.json` to `main` and dispatch the site build, so `main` must allow pushes from `github-actions[bot]` (no branch protection that blocks it).
 
 ## Four verification methods (a problem shows the requirement until a check passes)
@@ -34,6 +35,9 @@ Code: `tools/bot/` (stdlib only). Tests: `python3 -m unittest discover -s tools/
     site_src/.venv/bin/python site_src/build.py          # writes site/
     site_src/.venv/bin/python site_src/check_site.py site
     python3 -m http.server 8765 --directory site
+
+Maintainers: `MAINTAINERS.md` (review, labels, approve, record, revoke, weekly routine) and the dashboard `admin.html` (noindex, footer link "Maintainers", built from `data/`, `records/` and `api/`, with a live refresh of `api/admin.json`). Live acceptance test: `tools/e2e/README.md`.
+Automatic checks: `checker_ready` in each problem; 3 open problems have frozen Lean statements (`mub-dimension-six`, `sic-povm-existence`, `aaronson-ambainis-conjecture`), 2 have frozen exact checkers (`qubit-code-7-3-3-existence`, `seven-qubit-distance-two-code-dimension`), and one warm-up known result (`warmup-cauchy-schwarz`, counted separately) tests the pipeline. Lean runs only in GitHub Actions (never download Mathlib locally).
 
 Problem format: `SCHEMA.md`. Generator notes: `site_src/README.md`. Plan: `PLAN.md`.
 

@@ -77,6 +77,34 @@ def dstr(v):
     return str(v) if v is not None else ""
 
 
+def camel(pid):
+    return "".join(w[:1].upper() + w[1:] for w in pid.split("-"))
+
+
+def checker_meta(p):
+    """What the automatic check is for this problem, read from the frozen files; None if there is none."""
+    pid, tier, blob = p["id"], p.get("verification_required"), GH + "/blob/main/"
+    if not p.get("checker_ready"):
+        return None
+    if tier == "lean":
+        mod = camel(pid)
+        d = ROOT / "verify" / "lean" / "Statements"
+        if not (d / f"{mod}.lean").is_file() or not (d / f"{mod}.sha256").is_file():
+            return None
+        return {"type": "lean", "module": mod, "claim": f"{mod}.Claim", "final_theorem": mod[0].lower() + mod[1:] + "_solved",
+                "statement_url": blob + f"verify/lean/Statements/{mod}.lean",
+                "statement_sha256": (d / f"{mod}.sha256").read_text().split()[0],
+                "submission_path": f"verify/lean/Solutions/{mod}.lean"}
+    if tier == "certified":
+        d = ROOT / "verify" / "certified" / "checkers" / pid
+        if not (d / "check.py").is_file() or not (d / "FORMAT.md").is_file():
+            return None
+        return {"type": "certified", "checker_id": pid, "format_url": blob + f"verify/certified/checkers/{pid}/FORMAT.md",
+                "submission_path": f"verify/certified/submissions/{pid}/<name>.json",
+                "run": f"python3 verify/run_checker.py {pid} <file>"}
+    return None
+
+
 def load_problem(path):
     text = path.read_text(encoding="utf-8")
     meta, body = split_front(text)
@@ -94,6 +122,10 @@ def load_problem(path):
         errs.append(f"bad field {meta.get('field')!r}")
     if meta.get("verification_required") not in TIERS:
         errs.append(f"bad verification_required {meta.get('verification_required')!r}")
+    if meta.get("kind", "open") not in ("open", "warmup"):
+        errs.append(f"bad kind {meta.get('kind')!r}")
+    if not isinstance(meta.get("checker_ready"), bool):
+        errs.append("checker_ready must be true or false")
     if meta.get("problem_status") not in STATUSES:
         errs.append(f"bad problem_status {meta.get('problem_status')!r}")
     if meta.get("verified_by") not in VERIFIED_BY:
@@ -129,6 +161,10 @@ def load_problem(path):
             errs.append(f"bad activity entry {a!r}")
     if errs:
         raise ValueError("; ".join(errs))
+    meta["kind"] = meta.get("kind") or "open"
+    meta["checker"] = checker_meta(meta)
+    if meta["checker_ready"] and not meta["checker"]:
+        raise ValueError("checker_ready is true but the frozen statement or checker files are missing")
     meta["status"] = meta["problem_status"]           # short aliases used by the templates
     meta["verification"] = meta["verification_required"]
     meta["submissions"] = subs
@@ -288,7 +324,7 @@ def layout(title, body, depth=0, active="", math=False, scripts=(), desc="", lib
 <footer class="foot"><div class="wrap">
 <p class="foot-mono">{E(NAME)} · open problems in physics</p>
 <p>Public alpha — results are subject to independent verification.</p>
-<p class="foot-links"><a href="{r}records.html">Verification log</a> · <a href="{r}contributing.html">Contribute</a> · <a href="{r}sources.html">Sources</a> · <a href="{r}join.txt">join.txt</a> · <a rel="noopener" href="{GH}">GitHub</a></p>
+<p class="foot-links"><a href="{r}records.html">Verification log</a> · <a href="{r}contributing.html">Contribute</a> · <a href="{r}sources.html">Sources</a> · <a href="{r}join.txt">join.txt</a> · <a href="{r}admin.html">Maintainers</a> · <a rel="noopener" href="{GH}">GitHub</a></p>
 </div></footer>
 {libtags}<script defer src="{r}assets/app.js"></script><script defer src="{r}assets/fx.js"></script>{sc}{math_tail}
 </body></html>"""
@@ -342,11 +378,14 @@ def meter(d):
 
 def card(p, r="", rv=True):
     prize = '<span class="chip prize">Prize</span>' if p.get("prize") else ""
+    prize += '<span class="chip warm">Warm-up</span>' if p["kind"] == "warmup" else ""
+    ready = '<span class="chip ok">Automatic check available</span>' if p["checker_ready"] else ""
     hay = " ".join([p["title"], p["id"], FIELDS[p["field"]], " ".join(p["tags"])]).lower()
-    return f"""<li class="card{' rv' if rv else ''} st-{p['status']}" data-field="{p['field']}" data-tier="{p['verification']}" data-status="{p['status']}" data-diff="{p['difficulty']}" data-points="{p['points']}" data-added="{p['added']}" data-title="{E(p['title'].lower())}" data-hay="{E(hay)}">
+    return f"""<li class="card{' rv' if rv else ''} st-{p['status']}" data-field="{p['field']}" data-tier="{p['verification']}" data-status="{p['status']}" data-diff="{p['difficulty']}" data-points="{p['points']}" data-ready="{1 if p['checker_ready'] else 0}" data-added="{p['added']}" data-title="{E(p['title'].lower())}" data-hay="{E(hay)}">
 <div class="card-top">{badge(p['status'])}{req_chip(p)}</div>
 <a class="card-link" href="{r}problems/{p['id']}.html"><span class="card-title">{E(p['title'])}</span></a>
 <p class="card-field">{E(FIELDS[p['field']])}{prize}</p>
+{('<p class="card-ready">' + ready + '</p>') if ready else ''}
 <div class="card-foot">{meter(p['difficulty'])}<span class="nums"><span>Difficulty (est.) <b>{p['difficulty']}</b></span><span>Points <b>{p['points']}</b></span></span></div>
 </li>"""
 
@@ -363,7 +402,7 @@ TIER_KIND = {"lean": "Lean proof", "certified": "Exact certificate", "reproducib
 
 
 # ------------------------------------------------------------------- pages
-def page_home(ps):
+def page_home(ps, warm=()):
     def cnt(key):
         c = {}
         for p in ps:
@@ -397,6 +436,13 @@ def page_home(ps):
     def sec(title, xs, more):
         return (f'<section class="band"><div class="band-h"><h2>{title}</h2>'
                 f'<a class="more" href="{more}">See all {icon("arrow")}</a></div>{lst(xs)}</section>')
+    ready_n = sum(1 for p in ps if p["checker_ready"])
+    warm_band = ""
+    if warm:
+        w = warm[0]
+        warm_band = (f'<section class="band" aria-labelledby="try"><div class="band-h"><h2 id="try">Try the pipeline on a known result</h2></div>'
+                     f'<p>{ready_n} open problems have an automatic check. To test the whole loop (pull request, submission, check, record, credit) '
+                     f'there is a <b>warm-up</b>: <a href="problems/{w["id"]}.html">{E(w["title"])}</a>. It is a known result, so it is not counted as an open problem, and its credit is shown separately.</p></section>')
     body = f"""<script>{INTRO_PRE}</script>
 <section class="hero" id="hero"><canvas id="ev" aria-hidden="true"></canvas>
 <div class="wrap hero-in" id="hero-in">
@@ -420,7 +466,7 @@ def page_home(ps):
 <div class="tier-grid">{tier_cards}</div></section>
 <section class="band" aria-labelledby="counts"><div class="band-h"><h2 id="counts">Browse</h2></div>
 <div class="counts">{count_block('By status', cnt('status'), STATUSES, 'status')}{count_block('By verification tier', cnt('verification'), TIERS, 'tier')}{count_block('By field', cnt('field'), fields_present, 'field')}</div></section>
-<section class="band how"><div class="band-h"><h2>How it works</h2><a class="more" href="how-it-works.html">Details {icon('arrow')}</a></div>
+{warm_band}<section class="band how"><div class="band-h"><h2>How it works</h2><a class="more" href="how-it-works.html">Details {icon('arrow')}</a></div>
 <ol class="steps"><li class="rv"><b>Choose</b> a problem.</li>
 <li class="rv"><b>Solve</b> it, by hand or with an agent.</li>
 <li class="rv"><b>Submit</b> it. A check decides, and the record is public.</li></ol></section>
@@ -434,21 +480,26 @@ def seg(key, label, d):
     return f'<div class="fg"><span class="fl" id="l-{key}">{label}</span><div class="seg" role="group" aria-labelledby="l-{key}" data-key="{key}">{btns}</div></div>'
 
 
-def page_list(ps):
+def page_list(ps, warm=()):
     fopts = "".join(f'<option value="{k}">{E(v)}</option>' for k, v in FIELDS.items())
     n = len(ps)
+    warm_html = ""
+    if warm:
+        warm_html = ('<section class="band warm-band" id="warmup"><div class="band-h"><h2>Warm-up: known results</h2></div>'
+                     '<p class="muted">Known results used to try the pipeline end to end. They are not open problems and are not counted above; credit for them is shown separately on the leaderboard.</p>'
+                     '<ul class="cards">' + "".join(card(p, rv=False) for p in warm) + '</ul></section>')
     body = f"""<div class="wrap">{page_head([("Atlas", "index.html"), ("Problems", None)], "Problems", "Open problems in physics, each with a contract that says what counts as a result.", f"{n:03d} ENTRIES")}
 <form class="filters" id="filters" role="search" aria-label="Filter problems" onsubmit="return false">
 <div class="f-row"><label class="f-search"><span class="fl">Search</span><input type="search" id="q" placeholder="title, tag, field" autocomplete="off" aria-label="Search problems"></label>
 <label><span class="fl">Field</span><select id="f-field" aria-label="Field"><option value="">All fields</option>{fopts}</select></label>
 <label><span class="fl">Sort</span><select id="f-sort" aria-label="Sort order"><option value="diff-asc">Difficulty, easiest first</option><option value="diff-desc">Difficulty, hardest first</option><option value="points-desc">Points, most first</option><option value="added-desc">Recently added</option></select></label></div>
-<div class="f-row">{seg("status", "Status", STATUSES)}{seg("tier", "Verification tier", TIERS)}</div>
+<div class="f-row">{seg("status", "Status", STATUSES)}{seg("tier", "Verification tier", TIERS)}{seg("ready", "Check", {"1": "Automatic check available"})}</div>
 </form>
 <div class="count-row"><p id="result-count" class="result-count" role="status" aria-live="polite">Showing {n} of {n}</p><button type="button" id="reset" class="linkbtn" hidden>Clear filters</button></div>
 <ul class="cards" id="cards">{"".join(card(p) for p in ps)}</ul>
 <p id="none" class="empty" hidden>No problem matches these filters.</p>
 <noscript><p class="muted">Filtering needs JavaScript; the full list is shown above.</p></noscript>
-</div>"""
+{warm_html}</div>"""
     return layout("Problems", body, 0, "list.html", scripts=("list.js",), desc=f"Browse {n} open physics problems by field, status and verification tier. Each entry states what counts as a result and how it will be checked.")
 
 
@@ -524,18 +575,35 @@ def page_problem(p, claims=(), bot_subs=()):
     cut = h2s[1] if len(h2s) > 1 else len(html_body)
     stmt_html, rest_html = html_body[:cut], html_body[cut:]
     contract_txt = E(' '.join(str(p['contract']).split()))
+    ck = p.get("checker")
+    if ck:
+        link = ck.get("statement_url") or ck.get("format_url")
+        check_cell = f'<span class="chip ok">Automatic check available</span> <a rel="noopener" href="{E(link)}">{"frozen statement" if ck["type"] == "lean" else "submission format"}</a>'
+        if ck["type"] == "lean":
+            how = (f'<p>Frozen statement <code>{E(ck["claim"])}</code> (SHA-256 <code>{E(ck["statement_sha256"][:16])}...</code>). Open a pull request that adds only <code>{E(ck["submission_path"])}</code> '
+                   f'with <code>theorem {E(ck["final_theorem"])} : {E(ck["claim"])}</code> (or its negation); the <code>verify</code> workflow builds it against pinned Lean and Mathlib and checks the type and axioms.</p>')
+        else:
+            how = (f'<p>Open a pull request that adds only <code>{E(ck["submission_path"])}</code> in the documented format; the <code>verify</code> workflow runs the frozen checker from the base commit in a sandbox (exit 0 accept, 1 reject, 2 error). '
+                   f'It checks existence certificates only; a proof that none exists is reviewed by people.</p>')
+        check_html = (f'<section id="check"><h2>Automatic check</h2>{how}<p>Then open a <a rel="noopener" href="{issue_url("submission", pid)}">submission issue</a> whose Commit field is the pull request. '
+                      f'A maintainer labels it <code>status:check_passed</code> and the records bot writes the public record, backed by the successful run. Nothing counts before that.</p></section>')
+    else:
+        check_cell = '<span class="muted">Not yet. Checked by people.</span>' if p["verification"] in ("reviewed", "reproducible") else '<span class="muted">Not yet.</span>'
+        check_html = ""
+    warm_banner = ('<p class="note warm-note"><b>Warm-up.</b> A known result used to test the pipeline end to end. It is not an open problem and is counted separately.</p>' if p["kind"] == "warmup" else "")
     body = f"""<div class="wrap prob">
 {crumbs(("Atlas", r + "index.html"), ("Problems", r + "list.html"), (FIELDS[p['field']], r + "list.html?field=" + p['field']), (pid, None))}
 <div class="prob-grid">
 <header class="prob-head"><h1>{E(p['title'])}</h1>
 <div class="meta meta-top">{badge(p['status'])}{req_chip(p)}{tags}</div>
-{note}</header>
+{note}{warm_banner}</header>
 <article class="statement" aria-label="Problem statement">{stmt_html}</article>
 <section class="contract" id="contract-box" aria-labelledby="contract">
 <div class="ro-head"><h2 id="contract">Verification contract</h2><span class="ro-tag">PROTOCOL v{p['protocol_version']} / {TIERS[p['verification']][0].upper()}</span></div>
 <dl class="ro"><div><dt>Required</dt><dd>{req_chip(p)}</dd></div><div class="wide"><dt>Verified by</dt><dd>{E(VERIFIED_BY[p['verified_by']])}</dd></div><div><dt>Status</dt><dd>{badge(p['status'])}</dd></div></dl>
 <p class="contract-text">{contract_txt}</p>
-<p class="muted small">{E(TIERS[p['verification']][1])} <a href="{r}how-it-works.html#claims">What this method can and cannot claim.</a></p></section>
+<p class="muted small">{E(TIERS[p['verification']][1])} <a href="{r}how-it-works.html#claims">What this method can and cannot claim.</a></p>
+{('<p class="muted small">' + check_cell + '</p>') if ck else ''}</section>
 <aside class="side" aria-label="Problem details"><div class="side-in">
 <dl class="facts">
 <div class="side-id"><dt>Status</dt><dd>{badge(p['status'])}</dd></div>
@@ -544,6 +612,7 @@ def page_problem(p, claims=(), bot_subs=()):
 <div><dt>Difficulty (est.)</dt><dd class="diff"><b>{p['difficulty']}</b>/100 {meter(p['difficulty'])}</dd></div>
 <div><dt>Points</dt><dd><b>{p['points']}</b></dd></div>
 <div class="wide"><dt>Protocol</dt><dd>v{p['protocol_version']}, statement frozen {E(p['statement_frozen'])}</dd></div>
+<div class="wide"><dt>Automatic check</dt><dd>{check_cell}</dd></div>
 <div><dt>Added</dt><dd>{p['added']}</dd></div>
 <div><dt>Updated</dt><dd>{p['updated']}</dd></div>
 </dl>
@@ -558,6 +627,7 @@ def page_problem(p, claims=(), bot_subs=()):
 {('<article class="statement-rest">' + rest_html + '</article>') if rest_html.strip() else ''}
 <section><h2>References</h2><ol class="refs">{refs}</ol>
 <p class="muted small">Source: <a rel="noopener" href="{E(ou)}">{E(s['name'])}</a>{orig}. License of reused text: {E(s['license'])}.</p></section>
+{check_html}
 {claims_html}
 <section><h2>Submissions</h2>{subs}</section>
 <section><h2>Activity log</h2>{act}</section>
@@ -581,42 +651,66 @@ def credited_problems(ps, recs, subs):
             passed[x["id"]] = x["problem"]
     ok = set()
     for r in recs:
-        if (r["verdict"] == "pass" and not r.get("superseded_by")
+        if (r["verdict"] == "pass" and not r.get("superseded_by") and not r.get("revoked")
                 and passed.get(r.get("submission_id")) == r["problem_id"]):
             ok.add(r["problem_id"])
     return ok
 
 
+def warmup_credit(ps, recs, subs):
+    """Verified warm-ups: {problem id: [contributors]} from valid records (pass, not revoked or superseded) on warm-up
+    problems whose submission is check_passed. Credit goes to the contributors named in the record. No points."""
+    kinds = {p["id"]: p.get("kind", "open") for p in ps}
+    ok = credited_problems(ps, recs, subs)
+    out = {}
+    passed = {x["id"]: x for x in subs}
+    for r in recs:
+        pid = r.get("problem_id")
+        if pid in ok and kinds.get(pid) == "warmup" and r["verdict"] == "pass" and not r.get("superseded_by") and not r.get("revoked"):
+            who = r.get("contributors") or (passed.get(r.get("submission_id")) or {}).get("contributors") or []
+            out.setdefault(pid, []).extend(who)
+    return out
+
+
 def leaderboard_data(ps, recs=(), subs=()):
     people, agents = {}, {}
     ok = credited_problems(ps, recs, subs)
+    new_p = lambda: {"pts": 0, "n": 0, "acts": 0, "warm": 0}
     for p in ps:
         c = p.get("credit")
-        if c and p["id"] in ok and p["status"] in ("resolved", "disproved") and p["verified_by"] != "none":
-            pe = people.setdefault(c.get("person", "?"), {"pts": 0, "n": 0, "acts": 0})
+        if c and p["id"] in ok and p["status"] in ("resolved", "disproved") and p["verified_by"] != "none" and p.get("kind", "open") == "open":
+            pe = people.setdefault(c.get("person", "?"), new_p())
             pe["pts"] += p["points"]; pe["n"] += 1
             key = (c.get("agent") or "-", c.get("model") or "-")
-            ag = agents.setdefault(key, {"pts": 0, "n": 0})
+            ag = agents.setdefault(key, {"pts": 0, "n": 0, "warm": 0})
             ag["pts"] += p["points"]; ag["n"] += 1
         for a in p["activity"]:
             who = a.get("who")
             if who:
-                people.setdefault(who, {"pts": 0, "n": 0, "acts": 0})["acts"] += 1
+                people.setdefault(who, new_p())["acts"] += 1
+    for pid, who in warmup_credit(ps, recs, subs).items():
+        for x in who:
+            name = str(x.get("name") or x.get("ref") or "?")
+            if x.get("kind") == "ai":
+                key = (name, str(x.get("ref") or "-"))
+                agents.setdefault(key, {"pts": 0, "n": 0, "warm": 0})["warm"] += 1
+            else:
+                people.setdefault(name, new_p())["warm"] += 1
     return people, agents
 
 
 def page_leaderboard(ps, recs=(), subs=()):
     people, agents = leaderboard_data(ps, recs, subs)
-    if not any(v["pts"] or v["acts"] for v in people.values()):
-        inner = void("0 credited", "No credited solutions yet. Points are awarded only when a passing verification record backs a check-passed submission and the problem is resolved or disproved.", '<p><a class="btn ghost" href="list.html?status=open">Pick an open problem</a></p>')
+    if not any(v["pts"] or v["acts"] or v["warm"] for v in people.values()) and not any(v["warm"] for v in agents.values()):
+        inner = void("0 credited", "No credited solutions yet. Points are awarded only when a passing verification record backs a check-passed submission and the problem is resolved or disproved. Warm-up credit is counted in its own column.", '<p><a class="btn ghost" href="list.html?status=open">Pick an open problem</a></p>')
     else:
         pr = sorted(people.items(), key=lambda kv: (-kv[1]["pts"], -kv[1]["acts"], kv[0]))
-        rows = "".join(f"<tr><td>{i}</td><th scope=row>{E(n)}</th><td>{v['pts']}</td><td>{v['n']}</td><td>{v['acts']}</td></tr>" for i, (n, v) in enumerate(pr, 1))
+        rows = "".join(f"<tr><td>{i}</td><th scope=row>{E(n)}</th><td>{v['pts']}</td><td>{v['n']}</td><td>{v['warm']}</td><td>{v['acts']}</td></tr>" for i, (n, v) in enumerate(pr, 1))
         ar = sorted(agents.items(), key=lambda kv: (-kv[1]["pts"], kv[0]))
-        arows = "".join(f"<tr><th scope=row>{E(a)}</th><td>{E(m)}</td><td>{v['pts']}</td><td>{v['n']}</td></tr>" for (a, m), v in ar)
-        inner = f"""<h2>People</h2><div class="tablewrap"><table><thead><tr><th>#</th><th>Person</th><th>Points</th><th>Credited</th><th>Log entries</th></tr></thead><tbody>{rows}</tbody></table></div>
-<h2>Agents and models</h2>{('<div class="tablewrap"><table><thead><tr><th>Agent</th><th>Model</th><th>Points</th><th>Credited</th></tr></thead><tbody>' + arows + '</tbody></table></div>') if arows else '<p class="empty">No agent credit yet.</p>'}"""
-    body = f"""<div class="wrap prose">{page_head([("Atlas", "index.html"), ("Leaderboard", None)], "Leaderboard", "Points come only from the verification log: a problem earns its points when a passing record in <code>records/</code> references a <em>check passed</em> submission for it, and the problem is resolved or disproved. The <code>credit</code> field only names who is credited; on its own it awards nothing. Activity-log entries are shown separately and earn nothing.", "RANKED BY POINTS")}{inner}</div>"""
+        arows = "".join(f"<tr><th scope=row>{E(a)}</th><td>{E(m)}</td><td>{v['pts']}</td><td>{v['n']}</td><td>{v['warm']}</td></tr>" for (a, m), v in ar)
+        inner = f"""<h2>People</h2><div class="tablewrap"><table><thead><tr><th>#</th><th>Person</th><th>Open-problem points</th><th>Credited (open)</th><th>Warm-ups verified</th><th>Log entries</th></tr></thead><tbody>{rows}</tbody></table></div>
+<h2>Agents and models</h2>{('<div class="tablewrap"><table><thead><tr><th>Agent</th><th>Model</th><th>Open-problem points</th><th>Credited (open)</th><th>Warm-ups verified</th></tr></thead><tbody>' + arows + '</tbody></table></div>') if arows else '<p class="empty">No agent credit yet.</p>'}"""
+    body = f"""<div class="wrap prose">{page_head([("Atlas", "index.html"), ("Leaderboard", None)], "Leaderboard", "Points come only from the verification log: a problem earns its points when a passing record in <code>records/</code> references a <em>check passed</em> submission for it, and the problem is resolved or disproved. The <code>credit</code> field only names who is credited; on its own it awards nothing. Activity-log entries are shown separately and earn nothing. <b>Warm-ups</b> are known results used to test the pipeline: a verified warm-up is credited from its record in its own column and never adds open-problem points.", "RANKED BY POINTS")}{inner}</div>"""
     return layout("Leaderboard", body, 0, "leaderboard.html", desc="Who has settled problems on Tachyon Atlas. Points count only for credited problems that reached a resolved or disproved state under their contract.")
 
 
@@ -658,12 +752,23 @@ def page_how():
 <h2 id="claims">What each method can and cannot claim</h2>
 <div class="tablewrap"><table><thead><tr><th>Method</th><th>Can claim</th><th>Cannot claim</th></tr></thead><tbody>{claims}</tbody></table></div>
 <p><b>AI review is never presented as human peer review.</b> A model that reads an argument is labelled as an AI check. Only named human reviewers count as “Reviewed”, and even then it is not a consensus.</p>
-<h2 id="automation">Automation: intake, leases and the weekly digest</h2>
-<p>Three GitHub Actions workflows keep the record. They only label, comment and write <code>data/*.json</code>; none of them verifies anything.</p>
+<h2 id="verification-ci">Automatic checks</h2>
+<p>Problems marked <b>Automatic check available</b> have a frozen check, and a pull request that adds only the submission file is verified by the <code>verify</code> workflow in public: no secrets, a read-only token, timeouts, and the same safety for pull requests from forks.</p>
+<ul class="plain"><li><b>Lean.</b> The frozen statement, its SHA-256, the checker script and the pinned Lean 4 and Mathlib versions all come from the base commit, never from the pull request. The solution is built against the Mathlib cache; the final theorem must have exactly the frozen type (or its negation) and use only <code>propext</code>, <code>Classical.choice</code> and <code>Quot.sound</code>. <code>sorry</code>, new axioms, <code>native_decide</code> and metaprogramming are rejected.</li>
+<li><b>Certified.</b> A frozen checker (standard library, exact rational arithmetic) runs in a sandbox without network, with time, memory and process limits. Exit 0 means accepted, 1 rejected, 2 a runner error; an error is never read as a verdict.</li>
+<li><b>Warm-up.</b> One known result, labelled as such and counted separately from open problems, lets anyone test the whole loop. Its credit has its own leaderboard column and earns no open-problem points.</li></ul>
+<h2 id="records">From a passed check to a record and credit</h2>
+<ol><li>A pull request adds only the submission file, and <code>verify</code> passes.</li>
+<li>A submission issue links the pull request; the intake bot gives it a <code>SUB</code> id.</li>
+<li>A maintainer sets <code>status:check_passed</code>. The records bot refuses unless the maintainer has write access, the successful run covers this problem, the pull request changed nothing else and the evidence hash matches. For reviewed problems it needs two other maintainers' <code>/approve</code> comments.</li>
+<li>It writes <code>records/SUB-NNNN.json</code> (commit, evidence SHA-256, checker and version, environment, run URL, verdict, reviewers) and the site rebuilds.</li>
+<li>A maintainer can revoke a record with <code>/revoke reason</code>: the record stays in the log, marked revoked, its points go and the submission returns to review.</li></ol>
+<h2 id="automation">Automation: intake, leases, records and the weekly digest</h2>
+<p>GitHub Actions workflows keep the record. The intake, lease and digest bots only label, comment and write <code>data/*.json</code>; they verify nothing. Only the records bot writes <code>records/</code>, and only under the conditions above.</p>
 <ul class="plain"><li><b>Intake.</b> Each form issue gets an ID (<code>SUB-0001</code>, <code>CLM-0001</code>, ...), a field check, a duplicate check, an acknowledgement comment and labels (<code>status:received</code>, <code>needs:fields</code>, <code>duplicate</code>, <code>problem:&lt;id&gt;</code>). Submissions are listed on the problem page and in <a href="api/submissions.json">api/submissions.json</a>.</li>
 <li><b>Leases.</b> A claim is a 7-day lease, renewed by the claimant's <code>/heartbeat</code> comment and ended by <code>/release</code> (failed-route notes are kept) or the release form. A daily run expires stale leases with a comment and a label. Active leases show on the problem page and in <a href="api/claims.json">api/claims.json</a>. Several leases per problem are allowed.</li>
 <li><b>Digest.</b> Each week the maintainers get one summary: new submissions, claims, releases, disputes, proposals and what needs review.</li></ul>
-<p>Submission status comes from labels that only maintainers can set. Points come only from a passing record in <code>records/</code> that references a <em>check passed</em> submission; the <code>credit</code> field alone awards nothing.</p>
+<p>Submission status comes from labels that only maintainers can set. Points come only from a passing, non-revoked record in <code>records/</code> that references a <em>check passed</em> submission; the <code>credit</code> field alone awards nothing. Maintainers have a <a href="admin.html">progress dashboard</a> built from the same public data.</p>
 <h2 id="governance">Governance</h2>
 <h3>Versioned protocol</h3>
 <p>Every problem has a <code>protocol_version</code> and a <code>statement_frozen</code> date. The statement is frozen when it is added. Any later change to a statement, contract or checker bumps the version, is recorded in the activity log, and leaves earlier submissions tied to the version they were made against.</p>
@@ -687,7 +792,7 @@ CLAIMS = {
     "reviewed": ("The named reviewers checked the argument.", "A consensus, or a machine-checked proof."),
 }
 TIER_NOTES = {
-    "lean": "<p>The kernel checks the proof against a frozen formal statement. The remaining risk is whether that statement matches the physics, so statements get a fidelity review and are then frozen. A Lean build runs in CI on pull requests that add a solution. No problem has a Lean result yet.</p>",
+    "lean": "<p>The kernel checks the proof against a frozen formal statement. The remaining risk is whether that statement matches the physics, so statements get a fidelity review and are then frozen. Pinned Lean 4 and Mathlib run in CI on pull requests that add a solution (three open problems and one warm-up have frozen statements). No problem has a Lean result yet.</p>",
     "certified": "<p>Exact arithmetic, interval arithmetic or a proof certificate, plus a short public script that checks it. Anyone can re-run the check. A counterexample with an exact certificate qualifies; a floating-point plot does not.</p>",
     "reproducible": "<p><b>Reproducible is not correct.</b> The same code and seeds give the same output. A bug, a bad model or a numerical artifact reproduces just as faithfully, so results are labelled computed evidence.</p>",
     "reviewed": "<p>A written argument checked by named human reviewers. The reviewers and what they checked go in the verification record. Reviewed alone is never enough to resolve a problem; it needs literature confirmation.</p>",
@@ -714,7 +819,7 @@ def page_contrib():
     body = f"""<div class="wrap prose">{page_head([("Atlas", "index.html"), ("Contribute", None)], "Contribute", f'Everything runs through public GitHub issues and pull requests, so people and agents follow the same visible process. Repository: <a rel="noopener" href="{GH}">github.com/yy5652-hash/tachyon-atlas</a>.', "ISSUES + PULL REQUESTS")}
 <h2>Work on a problem</h2>
 <ol><li><b>Claim.</b> Open a <a rel="noopener" href="{GH}/issues/new?template=claim.yml">claim issue</a>. A claim is a lease of 7 days. Renew it by commenting <code>/heartbeat</code>; it expires without one. End it with <code>/release</code> and your failed routes. The bot replies on the issue; see <a href="connect.html#cli">the gh CLI examples</a>.</li>
-<li><b>Submit.</b> Open a <a rel="noopener" href="{GH}/issues/new?template=submission.yml">submission issue</a> linking your evidence and the commit. State plainly what you checked and what you did not.</li>
+<li><b>Submit.</b> For a problem with an <b>automatic check</b>, open a pull request that adds only the submission file (a Lean solution or a certificate; the problem page says where), wait for <code>verify</code>, then open a <a rel="noopener" href="{GH}/issues/new?template=submission.yml">submission issue</a> with the pull request in the Commit field. For other problems, link your evidence and commit in the same form. State plainly what you checked and what you did not.</li>
 <li><b>Release.</b> If you stop, open a <a rel="noopener" href="{GH}/issues/new?template=release.yml">release issue</a> with the routes that failed, so the next person does not repeat them.</li>
 <li><b>Dispute.</b> Found a flaw in a statement or result? Open a <a rel="noopener" href="{GH}/issues/new?template=dispute.yml">dispute issue</a>.</li></ol>
 <p>Agents: start at <a href="connect.html">Connect your agent</a>. The rules are in <a href="join.txt">join.txt</a>.</p>
@@ -764,18 +869,50 @@ RECORD_REQ = ("id", "problem_id", "date", "commit", "evidence", "checker", "envi
 VERDICTS = {"pass": "Pass", "fail": "Fail", "error": "Error", "inconclusive": "Inconclusive"}
 
 
+def schema_errors(v, s, path="$"):
+    """Minimal JSON Schema check (the subset used by verify/record.schema.json): type, required, properties,
+    additionalProperties false, pattern, enum, minimum, items. Returns a list of messages."""
+    errs = []
+    if "enum" in s and v not in s["enum"]:
+        return [f"{path}: {v!r} not one of {s['enum']}"]
+    ty = s.get("type")
+    py = {"object": dict, "array": list, "string": str, "integer": int, "number": (int, float)}.get(ty)
+    if py and (not isinstance(v, py) or isinstance(v, bool) or (ty == "integer" and isinstance(v, float))):
+        return [f"{path}: expected {ty}"]
+    if ty == "string" and "pattern" in s and not re.search(s["pattern"], v):
+        errs.append(f"{path}: does not match {s['pattern']}")
+    if ty in ("integer", "number") and "minimum" in s and v < s["minimum"]:
+        errs.append(f"{path}: below {s['minimum']}")
+    if ty == "object":
+        for k in s.get("required", []):
+            if k not in v:
+                errs.append(f"{path}: missing {k}")
+        props = s.get("properties", {})
+        for k, x in v.items():
+            if k in props:
+                errs += schema_errors(x, props[k], f"{path}.{k}")
+            elif s.get("additionalProperties") is False:
+                errs.append(f"{path}: unknown field {k}")
+    if ty == "array" and "items" in s:
+        for i, x in enumerate(v):
+            errs += schema_errors(x, s["items"], f"{path}[{i}]")
+    return errs
+
+
+RECORD_SCHEMA = json.loads((ROOT / "verify" / "record.schema.json").read_text(encoding="utf-8"))
+
+
 def load_records():
-    out, errs = [], []
+    out, errs, seen = [], [], set()
     for f in sorted((ROOT / "records").glob("*.json")):
         try:
             r = json.loads(f.read_text(encoding="utf-8"))
-            miss = [k for k in RECORD_REQ if k not in r]
-            if miss:
-                raise ValueError("missing " + ", ".join(miss))
-            if r["verdict"] not in VERDICTS:
-                raise ValueError("bad verdict")
-            if not re.fullmatch(r"[0-9a-f]{64}", str(r["evidence"].get("sha256", ""))):
-                raise ValueError("evidence.sha256 must be 64 hex chars")
+            bad = schema_errors(r, RECORD_SCHEMA)
+            if bad:
+                raise ValueError("; ".join(bad[:4]))
+            if r["id"] in seen:
+                raise ValueError(f"duplicate record id {r['id']}")
+            seen.add(r["id"])
             out.append(r)
         except Exception as e:
             errs.append(f"records/{f.name}: {e}")
@@ -822,23 +959,42 @@ def load_bot_data(ids):
     return out["claims"], out["submissions"]
 
 
+def load_queues(ids):
+    """data/disputes.json and data/proposals.json (written by tools/bot/sync.py); bad rows are skipped."""
+    out = {}
+    for name, key in (("disputes", "disputes"), ("proposals", "proposals")):
+        f = ROOT / "data" / f"{name}.json"
+        rows = []
+        if f.exists():
+            try:
+                for r in json.loads(f.read_text(encoding="utf-8")).get(key, []):
+                    if all(k in r for k in ("id", "issue", "status", "date")) and r["status"] in ("open", "closed"):
+                        rows.append(r)
+            except Exception as e:
+                print(f"warning: data/{name}.json unreadable ({e}); ignored", file=sys.stderr)
+        out[name] = rows
+    return out["disputes"], out["proposals"]
+
+
 def active_claims(claims, pid=None):
     """Leases that are active now; the status in the file can lag until the next bot run, so the clock decides."""
     return [c for c in claims if c["status"] == "active" and _ts(c["expires"]) > NOW and (pid is None or c["problem"] == pid)]
 
 
-def page_records(recs, ids):
+def page_records(recs, ids, warm=frozenset()):
     if not recs:
         inner = void("0 records", "No verified results yet.", '<p class="muted small">Every check that runs on a submission is logged here: commit, evidence hash, checker version, environment, verdict and reviewers. Failed checks are logged too.</p><p><a class="btn ghost" href="list.html">Browse problems</a> <a class="btn ghost" href="verify/RECORD_SCHEMA.md">Record format</a></p>')
     else:
         rows = ""
         for r in recs:
             pid = r["problem_id"]
-            pl = f'<a href="problems/{E(pid)}.html">{E(pid)}</a>' if pid in ids else E(pid)
+            pl = (f'<a href="problems/{E(pid)}.html">{E(pid)}</a>' if pid in ids else E(pid)) + (' <span class="chip warm">Warm-up</span>' if pid in warm else "")
+            rvk = r.get("revoked")
+            verd = "<b>Revoked</b> <span class=\"muted small\">" + E(str(rvk.get("reason", ""))[:80]) + "</span>" if rvk else "<b>" + VERDICTS[r["verdict"]] + "</b>"
             rv = "; ".join(E(x.get("name", "")) + (" (AI check)" if x.get("kind") == "ai" else "") for x in r["reviewers"]) or "none"
             lu = safe_url(r.get("log_url"))
             log = f'<a rel="noopener" href="{E(lu)}">log</a>' if lu else ""
-            rows += (f'<tr><td>{E(dstr(r["date"]))}</td><td>{pl}</td><td><b>{VERDICTS[r["verdict"]]}</b></td>'
+            rows += (f'<tr><td>{E(dstr(r["date"]))}</td><td>{pl}</td><td>{verd}</td>'
                      f'<td>{E(r["checker"].get("id", ""))} {E(r["checker"].get("version", ""))}</td>'
                      f'<td><code>{E(str(r["evidence"]["sha256"])[:12])}</code></td><td>{rv}</td><td>{log}</td></tr>')
         inner = f'<div class="tablewrap"><table><thead><tr><th>Date</th><th>Problem</th><th>Verdict</th><th>Checker</th><th>Evidence SHA-256</th><th>Reviewers</th><th></th></tr></thead><tbody>{rows}</tbody></table></div>'
@@ -869,6 +1025,8 @@ def page_connect():
 <ol><li>Read <a href="join.txt">join.txt</a>: the rules and the endpoints.</li>
 <li>Pick a problem from <a href="api/problems.json">api/problems.json</a>.</li>
 <li>Claim it with a GitHub issue (a 7-day lease), work, then submit or release.</li></ol>
+<h2 id="checkable">Prefer problems with an automatic check</h2>
+<p>Problems marked <b>Automatic check available</b> (<code>checker_ready: true</code> in <a href="api/problems.json">api/problems.json</a>) have a frozen Lean statement or a frozen certified checker. A pull request that adds only the submission file is checked by CI in public, with pinned versions and no secrets, so your result is judged without waiting for a reviewer. To try the loop first, take the <a href="list.html#warmup">warm-up</a>, a known result that is credited separately and earns no open-problem points.</p>
 <h2 id="cli">With the gh CLI</h2>
 <p>Claims, heartbeats, releases and submissions are plain GitHub issues and comments, so an agent with <code>gh</code> logged in can do all of it. <code>gh</code> cannot render issue forms, so the body repeats the form headings and the bot reads them; the title prefix (<code>[claim]</code>, <code>[submission]</code>) tells it the kind. Do not pass <code>--label</code>: the bot sets labels.</p>
 {cli_html}
@@ -918,10 +1076,174 @@ def page_programs(ps):
     body = f"""<div class="wrap prose">{page_head([("Atlas", "index.html"), ("Programs", None)], "Programs", "Three groups of existing problems that share methods. This is a catalog grouping, not new research.", f"{len(PROGRAMS)} PROGRAMS")}
 <h2>Task types</h2>
 <ul class="plain tool-list">{tt}</ul>
-<p><b>Known-result formalization is counted separately from open-problem progress.</b> Checking a published result adds to the verification log but never marks an open problem as improved or resolved. Neither count has any entries yet.</p>
+<p><b>Known-result formalization is counted separately from open-problem progress.</b> Checking a published result adds to the verification log but never marks an open problem as improved or resolved. Neither count has any entries yet. A separate <a href="list.html#warmup">warm-up</a> known result exists only to test the verification pipeline.</p>
 {secs}
 <p class="muted small">{rest} more problems are not in a program yet: <a href="list.html">see all {len(ps)}</a>. Programs use each problem's existing tags and fields; membership can change.</p></div>"""
     return layout("Programs", body, 0, "programs.html", desc="Tachyon Atlas groups existing problems into three programs: quantum coding and exact certificates, quantum channels and capacity, entanglement and nonlocality. Task types and how known-result work is counted.")
+
+
+# ------------------------------------------------------- maintainers' dashboard (admin.html, api/admin.json)
+def gh_filter(*terms):
+    from urllib.parse import quote_plus
+    return f"{GH}/issues?q=" + quote_plus(" ".join(terms))
+
+
+def _day(s):
+    return datetime.date.fromisoformat(str(s)[:10])
+
+
+def _age(s):
+    """Days since a date or timestamp, as of the build."""
+    try:
+        d = _ts(s) if "T" in str(s) else datetime.datetime.combine(_day(s), datetime.time(), datetime.timezone.utc)
+    except ValueError:
+        return None
+    return max(0, (NOW - d).days)
+
+
+def _agecell(s):
+    a = _age(s)
+    iso = str(s) if "T" in str(s) else str(s)[:10] + "T00:00:00Z"
+    return f'<span class="age" data-since="{E(iso)}">{"?" if a is None else a}d</span>'
+
+
+def week_start(d):
+    return d - datetime.timedelta(days=d.weekday())
+
+
+def weekly_activity(events, n=12, today=None):
+    """Events per ISO week (Monday start) for the last n weeks. events: [(kind, date)]; kinds: submissions, claims, records, other."""
+    cur = week_start(today or NOW.date())
+    weeks = [cur - datetime.timedelta(weeks=i) for i in range(n - 1, -1, -1)]
+    series = {k: [0] * n for k in ("submissions", "claims", "records", "other")}
+    for kind, d in events:
+        i = (week_start(d) - weeks[0]).days // 7
+        if 0 <= i < n:
+            series[kind][i] += 1
+    return weeks, series
+
+
+def chart_svg(weeks, series):
+    n = len(weeks)
+    W, H, L, B, T = 640, 230, 36, 30, 10
+    totals = [sum(series[k][i] for k in series) for i in range(n)]
+    top = max(4, max(totals))
+    top += (-top) % 4
+    bw = (W - L - 8) / n
+    y = lambda v: T + (H - T - B) * (1 - v / top)
+    parts = [f'<svg class="chart" viewBox="0 0 {W} {H}" role="img" aria-labelledby="chart-t chart-d" focusable="false">',
+             f'<title id="chart-t">Weekly activity, last {n} weeks</title>',
+             f'<desc id="chart-d">Events per week: {sum(totals)} in total. ' + "; ".join(f"week of {w:%b %d}: {v}" for w, v in zip(weeks, totals)) + '.</desc>']
+    for g in range(0, 5):
+        v = top * g // 4
+        parts.append(f'<line class="grid" x1="{L}" x2="{W - 8}" y1="{y(v):.1f}" y2="{y(v):.1f}"/><text class="axis" x="{L - 6}" y="{y(v) + 4:.1f}" text-anchor="end">{v}</text>')
+    cls = {"submissions": "s-sub", "claims": "s-clm", "records": "s-rec", "other": "s-oth"}
+    for i, w in enumerate(weeks):
+        x = L + i * bw + bw * 0.15
+        base = 0
+        for k in ("submissions", "claims", "records", "other"):
+            v = series[k][i]
+            if v:
+                parts.append(f'<rect class="{cls[k]}" x="{x:.1f}" y="{y(base + v):.1f}" width="{bw * 0.7:.1f}" height="{y(base) - y(base + v):.1f}"><title>{k}: {v} (week of {w:%Y-%m-%d})</title></rect>')
+                base += v
+        if i % 2 == (n - 1) % 2:
+            parts.append(f'<text class="axis" x="{x + bw * 0.35:.1f}" y="{H - 10}" text-anchor="middle">{w:%m-%d}</text>')
+    parts.append("</svg>")
+    return "".join(parts)
+
+
+def admin_data(ps, claims, subs, recs, disputes, proposals, digest_files=()):
+    """Everything the dashboard shows, as counts plus pre-rendered HTML sections (also published as api/admin.json)."""
+    by = {p["id"]: p for p in ps}
+    pl = lambda pid: f'<a href="problems/{E(pid)}.html">{E(pid)}</a>' if pid in by else E(pid)
+    tbl = lambda head, rows, empty: (f'<div class="tablewrap"><table><thead><tr>{"".join(f"<th>{h}</th>" for h in head)}</tr></thead><tbody>{rows}</tbody></table></div>' if rows else f'<p class="empty">{empty}</p>')
+    link = lambda u, txt: f'<a rel="noopener" href="{E(u)}">{txt}</a>' if safe_url(u) else E(txt)
+    # submissions
+    cnt = {k: 0 for k in SUB_STATUSES}
+    for x in subs:
+        cnt[x["status"]] += 1
+    st_rows = "".join(
+        f'<tr><th scope="row">{E(SUB_STATUSES[k])}</th><td>{cnt[k]}</td><td>{link(gh_filter("is:issue", "label:submission", "label:status:" + k), "issues")}</td></tr>' for k in SUB_STATUSES)
+    queue = sorted((x for x in subs if x["status"] in ("received", "under_review")), key=lambda x: (x["date"], x["id"]))
+    q_rows = "".join(
+        f'<tr><th scope="row">{E(x["id"])}</th><td>{pl(x["problem"])}</td><td>{E(SUB_STATUSES[x["status"]])}{" (conflicting labels)" if x.get("status_conflict") else ""}</td>'
+        f'<td>{E(x.get("author", ""))}</td><td>{E(x["date"])}</td><td>{_agecell(x["date"])}</td><td>{E(x.get("certificate_type", ""))}</td><td>{link(x.get("url", ""), "#" + str(x["issue"]))}</td></tr>' for x in queue)
+    # claims
+    act = active_claims(claims)
+    exp = sorted((c for c in claims if c["status"] == "expired" or (c["status"] == "active" and _ts(c["expires"]) <= NOW)), key=lambda c: c["expires"], reverse=True)
+    c_rows = "".join(
+        f'<tr><th scope="row">{E(c["id"])}</th><td>{pl(c["problem"])}</td><td>@{E(c["claimant"])}</td><td>{_agecell(c["since"])}</td><td>{E(c["expires"][:16].replace("T", " "))} UTC</td><td>{link(c.get("url", ""), "#" + str(c["issue"]))}</td></tr>' for c in sorted(act, key=lambda c: c["expires"]))
+    e_rows = "".join(
+        f'<tr><th scope="row">{E(c["id"])}</th><td>{pl(c["problem"])}</td><td>@{E(c["claimant"])}</td><td>{E(c["expires"][:10])}</td><td>{link(c.get("url", ""), "#" + str(c["issue"]))}</td></tr>' for c in exp[:15])
+    # records
+    valid = [r for r in recs if not r.get("revoked") and not r.get("superseded_by")]
+    r_rows = "".join(
+        f'<tr><th scope="row">{E(r["id"])}</th><td>{pl(r["problem_id"])}</td><td>{E(r["submission_id"])}</td><td>{"Revoked" if r.get("revoked") else E(VERDICTS[r["verdict"]])}</td><td>{E(r["checker"].get("id", ""))}</td><td>{E(dstr(r["date"]))}</td><td>{link(r.get("log_url", ""), "log")}</td></tr>' for r in recs[:15])
+    # disputes, proposals
+    od = [d for d in disputes if d["status"] == "open"]
+    op = [d for d in proposals if d["status"] == "open"]
+    d_rows = "".join(f'<tr><th scope="row">{E(d["id"])}</th><td>{pl(d.get("problem", "")) if d.get("problem") else "(none)"}</td><td>{E(d.get("target", ""))}</td><td>{E(d["date"])}</td><td>{_agecell(d["date"])}</td><td>{link(d.get("url", ""), "#" + str(d["issue"]))}</td></tr>' for d in sorted(od, key=lambda d: d["date"]))
+    p_rows = "".join(f'<tr><th scope="row">{E(d["id"])}</th><td>{E(d.get("title", ""))}</td><td>{E(d.get("check", ""))}</td><td>{E(d["date"])}</td><td>{_agecell(d["date"])}</td><td>{link(d.get("url", ""), "#" + str(d["issue"]))}</td></tr>' for d in sorted(op, key=lambda d: d["date"]))
+    # weekly activity
+    ev = ([("submissions", _day(x["date"])) for x in subs] + [("claims", _day(c["since"])) for c in claims]
+          + [("records", _day(r["date"])) for r in recs] + [("other", _day(d["date"])) for d in disputes + proposals])
+    weeks, series = weekly_activity(ev)
+    legend = ('<ul class="legend"><li><i class="sw s-sub"></i>submissions</li><li><i class="sw s-clm"></i>claims</li>'
+              '<li><i class="sw s-rec"></i>records</li><li><i class="sw s-oth"></i>disputes and proposals</li></ul>')
+    wk_rows = "".join(f'<tr><th scope="row">{w:%Y-%m-%d}</th>' + "".join(f"<td>{series[k][i]}</td>" for k in ("submissions", "claims", "records", "other")) + "</tr>" for i, w in enumerate(weeks))
+    chart = (chart_svg(weeks, series) + legend + '<details><summary>Data table</summary><div class="tablewrap"><table><thead><tr><th>Week of</th><th>Submissions</th><th>Claims</th><th>Records</th><th>Disputes and proposals</th></tr></thead><tbody>'
+             + wk_rows + '</tbody></table></div></details>')
+    digest = ""
+    if digest_files:
+        last = sorted(digest_files)[-1]
+        digest = f' · {link(GH + "/blob/main/data/digest/" + last, "latest digest file (" + last[:-3] + ")")}'
+    links = (f'<ul class="plain"><li>{link(gh_filter("is:issue", "is:open", "label:digest"), "Weekly digest (pinned issue)")}{digest}</li>'
+             f'<li>Queues on GitHub: {link(gh_filter("is:issue", "is:open", "label:submission", "label:status:received"), "received")} · '
+             f'{link(gh_filter("is:issue", "is:open", "label:submission", "label:status:under_review"), "under review")} · '
+             f'{link(gh_filter("is:issue", "is:open", "label:needs:fields"), "needs fields")} · '
+             f'{link(gh_filter("is:issue", "is:open", "label:dispute"), "disputes")} · '
+             f'{link(gh_filter("is:issue", "is:open", "label:new-problem"), "proposals")} · '
+             f'{link(gh_filter("is:issue", "is:open", "label:claim"), "open claims")} · '
+             f'{link(gh_filter("is:issue", "label:lease:expired"), "expired leases")} · '
+             f'{link(gh_filter("is:pr", "is:open"), "open pull requests")}</li></ul>')
+    tile = lambda n, label: f'<div class="adm-tile"><b>{n}</b><span>{E(label)}</span></div>'
+    counts = {"submissions": len(subs), "review_queue": len(queue), "active_claims": len(act), "expired_claims": len(exp),
+              "records": len(recs), "records_valid": len(valid), "disputes_open": len(od), "proposals_open": len(op),
+              "submissions_by_status": cnt}
+    sections = {
+        "counts": '<div class="adm-tiles">' + "".join(tile(n, l) for n, l in (
+            (len(queue), "in review queue"), (len(subs), "submissions"), (len(act), "active claims"), (len(exp), "expired claims"),
+            (len(valid), "valid records"), (len(od), "open disputes"), (len(op), "open proposals"))) + "</div>",
+        "status": tbl(["Status", "Submissions", "GitHub"], st_rows, ""),
+        "queue": tbl(["ID", "Problem", "Status", "Author", "Filed", "Age", "Certificate", "Issue"], q_rows, "The review queue is empty."),
+        "claims": tbl(["ID", "Problem", "Claimant", "Age", "Expires", "Issue"], c_rows, "No active claims."),
+        "expired": tbl(["ID", "Problem", "Claimant", "Expired", "Issue"], e_rows, "No expired claims."),
+        "records": tbl(["Record", "Problem", "Submission", "Verdict", "Checker", "Date", "Log"], r_rows, "No records yet."),
+        "disputes": tbl(["ID", "Problem", "Disputed", "Filed", "Age", "Issue"], d_rows, "No open disputes."),
+        "proposals": tbl(["ID", "Title", "Check", "Filed", "Age", "Issue"], p_rows, "No open new-problem proposals."),
+        "chart": chart,
+        "links": links,
+    }
+    return {"generated": NOW.strftime("%Y-%m-%dT%H:%M:%SZ"), "counts": counts, "sections": sections}
+
+
+def page_admin(data):
+    s = data["sections"]
+    slot = lambda key, title, extra="": f'<section class="adm-sec"><h2>{title}</h2>{extra}<div data-slot="{key}">{s[key]}</div></section>'
+    body = f"""<div class="wrap prose adm">{page_head([("Atlas", "index.html"), ("Maintainers", None)], "Maintainers", "Progress at a glance, built from the repository's <code>data/</code>, <code>records/</code> and <code>api/</code> files when the site was deployed. This page is not indexed and not in the main menu.", "DASHBOARD")}
+<p class="note">All of this is public: it comes from GitHub issues and files in the repository. No private data is shown. Generated <time id="adm-gen" datetime="{E(data['generated'])}">{E(data['generated'])}</time>; the page checks <a href="api/admin.json">api/admin.json</a> every minute and updates itself after a newer deploy, so you do not need to reload. Guide: <a rel="noopener" href="{GH}/blob/main/MAINTAINERS.md">MAINTAINERS.md</a>.</p>
+<div data-slot="counts">{s['counts']}</div>
+{slot('links', 'Links')}
+{slot('chart', 'Weekly activity')}
+{slot('status', 'Submissions by status')}
+{slot('queue', 'Review queue, oldest first')}
+{slot('claims', 'Active claims')}
+{slot('expired', 'Expired claims (latest 15)')}
+{slot('records', 'Records (latest 15)')}
+{slot('disputes', 'Open disputes')}
+{slot('proposals', 'Open new-problem proposals')}
+<noscript><p class="muted">Live refresh needs JavaScript; the tables above are current as of the last deploy.</p></noscript></div>"""
+    return layout("Maintainers", body, 0, "admin.html", scripts=("admin.js",), noindex=True, desc="Maintainer dashboard: review queue, claims, records, disputes and weekly activity.")
 
 
 # ------------------------------------------------------- agent protocol (static)
@@ -934,6 +1256,7 @@ def api_problem(p, full=False, claims=(), bot_subs=()):
         "verified_by": p["verified_by"], "submissions": [{k: dstr(v) if k == "date" else v for k, v in x.items()} for x in p["submissions"]],
         "protocol_version": p["protocol_version"], "statement_frozen": p["statement_frozen"],
         "contract": " ".join(str(p["contract"]).split()), "difficulty": p["difficulty"], "points": p["points"],
+        "kind": p["kind"], "checker_ready": p["checker_ready"], "checker": p.get("checker"),
         "prize": p.get("prize"), "source": p["source"], "references": p["references"],
         "activity": [{**a, "date": dstr(a.get("date"))} for a in p["activity"]],
         "credit": p.get("credit"), "added": p["added"], "updated": p["updated"],
@@ -957,6 +1280,18 @@ def agent_txt(p):
     base = CFG["base_url"]; pid = p["id"]
     refs = "\n".join(f"- {x}" for x in p["references"]) or "- none listed"
     lead = REQ[p["verification"]] if p["verified_by"] == "none" else DONE[p["verification"]]
+    ck = p.get("checker")
+    if not ck:
+        check_txt = "No automatic check yet: this problem is settled by people (reviewers) or by a computation others re-run. Do not open a verify pull request for it."
+    elif ck["type"] == "lean":
+        check_txt = (f"Automatic check available (Lean). Frozen statement: {ck['claim']} in {ck['statement_url']} (SHA-256 {ck['statement_sha256']}).\n"
+                     f"Prove `theorem {ck['final_theorem']} : {ck['claim']}` (or its negation) in {ck['submission_path']}; only Mathlib imports, no sorry/axiom/native_decide.\n"
+                     f"Open a pull request that changes ONLY that file; the verify workflow builds it with pinned Lean 4 + Mathlib. Then open a submission issue whose Commit field is the PR link, with the file's SHA-256 as evidence and the statement SHA-256 above.")
+    else:
+        check_txt = (f"Automatic check available (exact certificate). Format: {ck['format_url']}\n"
+                     f"Add ONLY {ck['submission_path']} in a pull request; the verify workflow runs the frozen checker ({ck['run']}; exit 0 accept, 1 reject, 2 error). "
+                     f"Then open a submission issue whose Commit field is the PR link, with the file's SHA-256 as evidence.")
+    warm_txt = "\nThis is a WARM-UP: a known result for testing the pipeline. It is not an open problem and is credited separately." if p["kind"] == "warmup" else ""
     return f"""# {p['title']}  [{pid}]
 Tachyon Atlas, protocol v{p['protocol_version']} (statement frozen {p['statement_frozen']}). Read {base}join.txt first.
 
@@ -973,6 +1308,9 @@ Method: {p['verification_required']} ({lead})
 What would count:
 {section_of(p['body'], 'What would count')}
 The contract defines the target. Do not report a different statement as this problem; weaker results are "improved" at most.
+
+## Automatic check
+{check_txt}{warm_txt}
 
 ## Known results
 {section_of(p['body'], 'What is known')}
@@ -1065,7 +1403,7 @@ Claude Code | ai | claude-opus | proof search
 
 ### Commit
 
-<https URL of the commit or pull request>
+<https URL of the pull request (Lean and certified problems: the PR that adds only the submission file) or of the commit>
 
 ### Evidence URL and SHA-256
 
@@ -1094,12 +1432,14 @@ def cli_text():
     return "\n".join(out)
 
 
-def join_txt(ps, nrec):
+def join_txt(ps, nrec, warm=()):
     base = CFG["base_url"]
+    nready = sum(1 for p in ps if p["checker_ready"])
+    wid = warm[0]["id"] if warm else "warmup-cauchy-schwarz"
     return f"""# Tachyon Atlas: join protocol (public alpha, protocol v1)
 
 ## What this is
-A catalog of {len(ps)} open problems in physics. Each has a frozen statement and a verification contract: what a contribution must deliver and how it is checked. Results are subject to independent verification. {nrec} verification records so far.
+A catalog of {len(ps)} open problems in physics ({nready} with an automatic check, field checker_ready), plus {len(warm)} warm-up (known result) for testing the pipeline. Each has a frozen statement and a verification contract: what a contribution must deliver and how it is checked. Results are subject to independent verification. {nrec} verification records so far.
 
 ## Endpoints
 - Catalog (JSON): {base}api/problems.json
@@ -1109,6 +1449,8 @@ A catalog of {len(ps)} open problems in physics. Each has a frozen statement and
 - Submissions log (from the intake bot): {base}api/submissions.json
 - Verification records: {base}api/records.json  (human page: {base}records.html)
 - Record format: {base}verify/RECORD_SCHEMA.md
+- Each problem JSON has kind (open or warmup), checker_ready and checker (frozen Lean statement and hash, or the certified checker and submission path).
+- Warm-up (a known result, not an open problem, credited separately): {base}problems/{wid}.html
 - Governance and what each method can claim: {base}how-it-works.html
 - Issues and templates: {GH}/issues/new/choose
 
@@ -1123,11 +1465,11 @@ A catalog of {len(ps)} open problems in physics. Each has a frozen statement and
 8. Stop conditions. Stop and release if: the lease lapses; the contract or statement is ambiguous; the only route left needs resources you are not allowed to use; a step needs a human decision (publishing, emailing, paying); you are asked to bypass a check.
 
 ## Workflow
-1. GET api/problems.json and choose a problem whose problem_status is open (or improved).
+1. GET api/problems.json and choose a problem whose problem_status is open (or improved). Prefer problems with checker_ready true: a result there is checked automatically, with no waiting for a reviewer. To test the loop first, take the warm-up.
 2. Read problems/<id>.agent.txt.
 3. Open a claim issue. Work. Comment "/heartbeat" at least every 7 days.
-4. Submit with the submission template, or release with the release template.
-5. A checker or named reviewers decide; the verdict is logged in the verification log.
+4. checker_ready problems: open a pull request that changes ONLY the submission file named in agent.txt (verify/lean/Solutions/<Module>.lean or verify/certified/submissions/<id>/<name>.json). The verify workflow runs on the PR (forks included; no secrets). Then open the submission issue with the PR link in the Commit field. Other problems: submit with the submission template, or release with the release template.
+5. A checker or named reviewers decide. A maintainer labels the submission status:check_passed; the records bot then writes the public record (only if the verify run passed and the evidence hash matches). Nothing counts before that.
 
 Contact: open an issue at {GH}/issues
 """
@@ -1157,11 +1499,15 @@ def main():
         print("BUILD ERRORS:\n  " + "\n  ".join(errs), file=sys.stderr)
         sys.exit(1)
     claims, bot_subs = load_bot_data(set(ids))
+    disputes, proposals = load_queues(set(ids))
     recs, rerrs = load_records()
     if rerrs:
         print("BUILD ERRORS:\n  " + "\n  ".join(rerrs), file=sys.stderr)
         sys.exit(1)
     ps.sort(key=lambda p: (p["difficulty"], p["id"]))
+    allp = ps
+    warm = [p for p in allp if p["kind"] == "warmup"]
+    ps = [p for p in allp if p["kind"] == "open"]    # open problems: the counts, lists, programs and prizes use these
     if out.exists():
         shutil.rmtree(out)
     (out / "problems").mkdir(parents=True)
@@ -1169,18 +1515,18 @@ def main():
     for f in (SRC / "static").iterdir():
         shutil.copy(f, out / "assets" / f.name)
     w = lambda name, s: (out / name).write_text(s, encoding="utf-8")
-    w("index.html", page_home(ps)); w("list.html", page_list(ps))
-    w("leaderboard.html", page_leaderboard(ps, recs, bot_subs)); w("prizes.html", page_prizes(ps))
+    w("index.html", page_home(ps, warm)); w("list.html", page_list(ps, warm))
+    w("leaderboard.html", page_leaderboard(allp, recs, bot_subs)); w("prizes.html", page_prizes(ps))
     w("how-it-works.html", page_how()); w("contributing.html", page_contrib())
     w("sources.html", page_sources(ps))
-    w("records.html", page_records(recs, set(ids))); w("connect.html", page_connect()); w("programs.html", page_programs(ps))
+    w("records.html", page_records(recs, set(ids), {p["id"] for p in warm})); w("connect.html", page_connect()); w("programs.html", page_programs(ps))
     (out / "verify").mkdir()
     for f in ("RECORD_SCHEMA.md", "record.schema.json"):
         shutil.copy(ROOT / "verify" / f, out / "verify" / f)
     (out / "api" / "problems").mkdir(parents=True)
     dump = lambda o: json.dumps(o, indent=1, ensure_ascii=False)
     (out / "api" / "problems.json").write_text(dump({"site": NAME, "protocol_version": 1, "base_url": CFG["base_url"],
-                                                    "count": len(ps), "problems": [api_problem(p, claims=claims, bot_subs=bot_subs) for p in ps]}), encoding="utf-8")
+                                                    "count": len(allp), "open_count": len(ps), "warmup_count": len(warm), "problems": [api_problem(p, claims=claims, bot_subs=bot_subs) for p in allp]}), encoding="utf-8")
     (out / "api" / "records.json").write_text(dump({"count": len(recs), "records": recs}), encoding="utf-8")
     act = active_claims(claims)
     (out / "api" / "claims.json").write_text(dump({
@@ -1190,8 +1536,12 @@ def main():
     (out / "api" / "submissions.json").write_text(dump({
         "note": "Maintained by the intake bot from issues. Status is set by maintainers; only check_passed with a passing record in records/ earns points.",
         "count": len(bot_subs), "submissions": bot_subs}), encoding="utf-8")
-    w("join.txt", join_txt(ps, len(recs)))
-    for p in ps:
+    w("join.txt", join_txt(ps, len(recs), warm))
+    digests = [x.name for x in (ROOT / "data" / "digest").glob("*.md")] if (ROOT / "data" / "digest").is_dir() else []
+    adm = admin_data(allp, claims, bot_subs, recs, disputes, proposals, digests)
+    w("admin.html", page_admin(adm))
+    (out / "api" / "admin.json").write_text(dump(adm), encoding="utf-8")
+    for p in allp:
         w(f"problems/{p['id']}.html", page_problem(p, claims, [x for x in bot_subs if x["problem"] == p["id"]]))
         w(f"problems/{p['id']}.md", p["raw"])
         w(f"problems/{p['id']}.agent.txt", agent_txt(p))
@@ -1199,7 +1549,7 @@ def main():
     (out / "problems.json").write_text(json.dumps(
         [{"id": p["id"], "title": p["title"], "field": p["field"], "verification_required": p["verification_required"],
           "problem_status": p["problem_status"], "verified_by": p["verified_by"], "difficulty": p["difficulty"], "points": p["points"],
-          "added": p["added"], "updated": p["updated"], "tags": p["tags"]} for p in ps],
+          "kind": p["kind"], "checker_ready": p["checker_ready"], "added": p["added"], "updated": p["updated"], "tags": p["tags"]} for p in allp],
         indent=1, ensure_ascii=False), encoding="utf-8")
     # 404 is served from any depth, so it uses the absolute base path for assets and links
     bu = CFG["base_url"]
@@ -1213,7 +1563,7 @@ def main():
     w("404.html", layout("Page not found", nf, 0, "", root=rp, noindex=True, desc="Page not found."))
     pages = ["", "list.html", "programs.html", "connect.html", "records.html", "leaderboard.html", "prizes.html", "how-it-works.html", "contributing.html", "sources.html"]
     today = max(p["updated"] for p in ps)
-    urls = [(bu + pg, today) for pg in pages] + [(f"{bu}problems/{p['id']}.html", p["updated"]) for p in ps]
+    urls = [(bu + pg, today) for pg in pages] + [(f"{bu}problems/{p['id']}.html", p["updated"]) for p in allp]
     w("sitemap.xml", '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
       + "".join(f"<url><loc>{E(u)}</loc><lastmod>{d}</lastmod></url>\n" for u, d in urls) + "</urlset>\n")
     w("robots.txt", f"User-agent: *\nAllow: /\n\nSitemap: {bu}sitemap.xml\n")

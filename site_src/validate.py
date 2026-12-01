@@ -16,7 +16,8 @@ VERIFIED_BY = {"none","platform","literature"}
 SUB_STATUSES = {"received","under_review","check_passed","check_failed","rejected","withdrawn"}
 SUB_KEYS = ["id","date","who","agent","model","method","status","record_url"]
 EVENTS = {"took","handed_back","note","claimed","verified"}
-REQUIRED = ["id","title","field","tags","source","verification_required","contract","problem_status","status_note","difficulty","points","prize","references","activity","credit","added","verified_by","submissions","protocol_version","statement_frozen"]
+REQUIRED = ["id","title","field","tags","source","verification_required","contract","problem_status","status_note","difficulty","points","prize","references","activity","credit","added","verified_by","checker_ready","submissions","protocol_version","statement_frozen"]
+KINDS = {"open","warmup"}
 SECTIONS = ["Statement","Background","What is known","What would count","References"]
 ID_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 URL_RE = re.compile(r"^https?://[^\s]+$")
@@ -113,6 +114,19 @@ def split_front(text):
     if not m: raise ValueError("missing YAML front matter (--- ... ---)")
     return m.group(1), m.group(2)
 
+def camel(pid):
+    return "".join(w[:1].upper() + w[1:] for w in pid.split("-"))
+
+def checker_files(root, pid, tier):
+    """Files that must exist for checker_ready to be true (root = repository root)."""
+    if tier == "lean":
+        d = root / "verify" / "lean" / "Statements"
+        return [d / f"{camel(pid)}.lean", d / f"{camel(pid)}.sha256"]
+    if tier == "certified":
+        d = root / "verify" / "certified" / "checkers" / pid
+        return [d / "check.py", d / "FORMAT.md"]
+    return None
+
 def validate(path):
     errs = []
     try:
@@ -144,6 +158,14 @@ def validate(path):
     if ps not in STATUSES: errs.append(f"problem_status {ps!r} not allowed")
     if ps in NEEDS_NOTE and not (fm.get("status_note") or "").strip():
         errs.append(f"problem_status {ps} needs a status_note naming the source/claim")
+    if fm.get("kind", "open") not in KINDS: errs.append(f"kind {fm.get('kind')!r} not allowed (open|warmup)")
+    if not isinstance(fm["checker_ready"], bool): errs.append("checker_ready must be true or false")
+    else:
+        need = checker_files(path.resolve().parent.parent, fm["id"], fm["verification_required"])
+        if fm["checker_ready"] and need is None: errs.append("checker_ready is true but tier " + str(fm["verification_required"]) + " has no automatic check")
+        elif fm["checker_ready"] and not all(x.is_file() for x in need): errs.append("checker_ready is true but missing: " + ", ".join(str(x.name) for x in need if not x.is_file()))
+        elif not fm["checker_ready"] and need and all(x.is_file() for x in need): errs.append("checker files exist: set checker_ready: true")
+    if fm.get("kind") == "warmup" and not fm["checker_ready"]: errs.append("a warm-up problem must have checker_ready: true")
     if fm["verified_by"] not in VERIFIED_BY: errs.append(f"verified_by {fm['verified_by']!r} not allowed")
     if ps in ("resolved","disproved"):
         if fm["verified_by"] == "none": errs.append(f"{ps} requires verified_by platform or literature")

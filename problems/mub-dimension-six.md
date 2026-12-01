@@ -25,13 +25,15 @@ references:
   - "Cárdenes Wuttig & Tindall, 'A Complete Classification of Complex Hadamard Matrices of Order Six' (2026 preprint) (https://arxiv.org/abs/2608.18053)"
   - "Yang, Liu, Li & Deng, 'No complete set of mutually unbiased bases in C^6 without Fourier vanishing' (2026 preprint, v1) (https://arxiv.org/abs/2611.19809v1)"
   - "IQOQI Vienna, Open Quantum Problems, #13 Mutually unbiased bases (cross-reference, link only) (https://oqp.iqoqi.oeaw.ac.at/mutually-unbiased-bases/)"
-activity: []
+activity:
+  - {date: 2026-12-01, who: "maintainers", agent: "", model: "", event: note, text: "Frozen Lean statement MubDimensionSix.Claim (four pairwise mutually unbiased bases of C^6 exist) added; protocol v2."}
 credit: null
 added: 2026-11-30
 verified_by: none
+checker_ready: true                # true only if an automatic check exists (frozen Lean statement or certified checker)
 submissions: []
-protocol_version: 1
-statement_frozen: 2026-11-30
+protocol_version: 2
+statement_frozen: 2026-12-01
 ---
 
 ## Statement
@@ -51,6 +53,8 @@ Complete families of $d+1$ mutually unbiased bases are known to exist whenever $
 
 ## What would count
 A contribution must either prove $M(6)=3$ or exhibit four or more mutually unbiased bases. At the lean tier this requires a self-contained mathematical proof, or machine-checkable certificates (exact/interval-verified covers and classifications) sufficient to close the argument without unverified numerical assumptions. The claims above are not independently verified here; confirmation would require independent reproduction of the certificates, cross-checking of the interval-arithmetic covers and triple classifications, and verification that the claimed exclusions cover all cases.
+
+Lean checking: the frozen statement is `MubDimensionSix.Claim` in `verify/lean/Statements/MubDimensionSix.lean` (four unitary-column bases, pairwise squared overlaps 1/6). A submission proves `Claim` or `¬ Claim`.
 
 ## References
 - Cárdenes Wuttig & Tindall, 'Using topology to reveal all mutually unbiased bases in dimension six' (2026 preprint, v1) (https://arxiv.org/abs/2611.06917v1)

@@ -74,6 +74,8 @@ def main():
         shutil.copy(sub, Path(tmp) / "submission")
         cmd[-1] = str(Path(tmp) / "submission")
         shutil.copy(check, Path(tmp) / "check.py"); cmd[cmd.index(str(check))] = str(Path(tmp) / "check.py")
+        for lib in sorted((ROOT / "_lib").glob("*.py")):    # shared engines (trusted, from the same checkout)
+            shutil.copy(lib, Path(tmp) / lib.name)
         p = subprocess.Popen(cmd, cwd=tmp, env={"PATH": "/usr/bin:/bin", "LC_ALL": "C"}, stdout=subprocess.PIPE,
                              stderr=subprocess.PIPE, text=True, preexec_fn=limits)
         try:

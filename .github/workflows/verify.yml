@@ -1,21 +1,98 @@
-# Verification of pull requests that touch solutions, checkers or the bots.
-# Untrusted code: this workflow uses pull_request (never pull_request_target), has read-only permissions and no
-# secrets. The frozen Lean statements, their hashes, the checker script and the lakefile come from the trusted BASE
-# commit (checked out in ./trusted); only the vetted solution file from the PR (./pr) is copied into that tree.
+# Verification of pull requests. Untrusted code: this workflow uses pull_request (never pull_request_target), has a
+# read-only token and no secrets, and every job has a timeout. It runs the same way for PRs from forks.
+#
+# Trust model
+#  * The frozen Lean statements and hashes, check_lean.py, lakefile, lake-manifest and toolchain, the certified
+#    checkers and run_checker.py all come from the BASE commit (checked out in ./trusted). The PR checkout (./pr)
+#    supplies only the submission file: verify/lean/Solutions/<Pid>.lean or verify/certified/submissions/<id>/<file>.
+#  * Job names are part of the contract: `lean (<Pid>)` and `certified (<id>)`. The records bot (records.yml)
+#    accepts a record only if the successful run contains the job for its problem, and only for a PR that changes
+#    nothing but the submission file (so a PR cannot edit this workflow to fake a pass).
+#  * Exit codes are asserted exactly: 0 accepted, 1 rejected, 2 runner error. A crash is never a pass or a rejection.
 name: verify
 on:
   pull_request:
     paths:
       - "verify/**"
-      - "solutions/**"
-      - "tools/bot/**"
-      - ".github/workflows/verify.yml"
+      - "problems/**"
+      - "tools/**"
+      - "site_src/**"
+      - "data/**"
+      - "records/**"
+      - "SCHEMA.md"
+      - ".github/workflows/**"
+  workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: verify-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 jobs:
+  plan:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      lean: ${{ steps.p.outputs.lean }}
+      certified: ${{ steps.p.outputs.certified }}
+      leantouch: ${{ steps.p.outputs.leantouch }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { path: pr, fetch-depth: 0, persist-credentials: false }
+      - name: Which submissions does this PR contain?
+        id: p
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, subprocess, sys
+          base = os.environ["BASE_SHA"]
+          out = subprocess.check_output(["git", "-C", "pr", "diff", "--name-only", "--no-renames", f"{base}...HEAD"], text=True)
+          files = [f for f in out.split("\n") if f]
+          LEAN = re.compile(r"verify/lean/Solutions/([A-Z][A-Za-z0-9]*)\.lean")
+          CERT = re.compile(r"verify/certified/submissions/([a-z0-9]+(?:-[a-z0-9]+)*)/([A-Za-z0-9._-]{1,80}\.json)")
+          lean, cert, bad, touch = [], {}, [], False
+          for f in files:
+              exists = os.path.isfile(os.path.join("pr", f)) and not os.path.islink(os.path.join("pr", f))
+              if f.startswith("verify/lean/Solutions/"):
+                  if f.endswith(".gitkeep") or not exists: continue
+                  m = LEAN.fullmatch(f)
+                  if not m: bad.append(f); continue
+                  if os.path.getsize(os.path.join("pr", f)) > 500_000: bad.append(f + " (over 500 kB)"); continue
+                  lean.append(m.group(1))
+              elif f.startswith("verify/certified/submissions/"):
+                  if not exists: continue
+                  m = CERT.fullmatch(f)
+                  if not m: bad.append(f); continue
+                  if os.path.getsize(os.path.join("pr", f)) > 1_000_000: bad.append(f + " (over 1 MB)"); continue
+                  cert.setdefault(m.group(1), []).append(f)
+              elif f.startswith("verify/lean/") or f == ".github/workflows/verify.yml":
+                  touch = True
+          for k, v in cert.items():
+              if len(v) != 1: bad.append(f"{k}: exactly one submission file per problem and PR, found {len(v)}")
+          if bad:
+              for b in bad: print(f"::error::not an acceptable submission path or size: {b}")
+              sys.exit(1)
+          protected = [f for f in files if not (LEAN.fullmatch(f) or CERT.fullmatch(f))]
+          if (lean or cert) and protected:
+              print("::warning::this PR changes more than a submission file; the records bot will refuse to record it: " + ", ".join(protected[:8]))
+          o = os.environ["GITHUB_OUTPUT"]
+          with open(o, "a") as fh:
+              fh.write("lean=" + json.dumps(sorted(set(lean))) + "\n")
+              fh.write("certified=" + json.dumps([{"id": k, "file": v[0]} for k, v in sorted(cert.items())]) + "\n")
+              fh.write("leantouch=" + ("true" if touch else "false") + "\n")
+          print("lean:", sorted(set(lean)), "certified:", sorted(cert), "touches lean infrastructure:", touch)
+          PY
   lean:
+    needs: plan
+    if: needs.plan.outputs.lean != '[]'
+    name: lean (${{ matrix.mod }})
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        mod: ${{ fromJSON(needs.plan.outputs.lean) }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with: { path: pr, fetch-depth: 0, persist-credentials: false }
@@ -24,70 +101,138 @@ jobs:
           ref: ${{ github.event.pull_request.base.sha }}
           path: trusted
           persist-credentials: false
-      - name: Changed Lean solutions
-        id: ch
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: |
-          set -euo pipefail
-          mods=""
-          while IFS= read -r f; do
-            case "$f" in
-              verify/lean/Solutions/*.lean)
-                b=$(basename "$f" .lean)
-                [[ "$b" =~ ^[A-Z][A-Za-z0-9]*$ ]] || { echo "::error::bad solution file name"; exit 1; }
-                mods="$mods $b" ;;
-              verify/lean/Statements/*|verify/lean/lakefile.toml|verify/lean/lean-toolchain|verify/lean/scripts/*)
-                echo "::warning::protected path changed ($f): the trusted base copy is used for checking" ;;
-            esac
-          done < <(git -C pr diff --name-only "$BASE_SHA"...HEAD)
-          echo "mods=${mods# }" >> "$GITHUB_OUTPUT"
       - name: Static checks (trusted statement and hash, forbidden tokens, imports, theorem name)
-        if: steps.ch.outputs.mods != ''
         env:
-          MODS: ${{ steps.ch.outputs.mods }}
-        run: python3 trusted/verify/lean/scripts/check_lean.py --trusted trusted --pr pr $MODS
-      - name: Put the vetted solutions into the trusted tree
-        if: steps.ch.outputs.mods != ''
-        env:
-          MODS: ${{ steps.ch.outputs.mods }}
+          MOD: ${{ matrix.mod }}
         run: |
           set -euo pipefail
-          for m in $MODS; do cp --no-dereference "pr/verify/lean/Solutions/$m.lean" "trusted/verify/lean/Solutions/$m.lean"; done
-      - uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee # v1.7.1
-        if: steps.ch.outputs.mods != ''
-        with: { lake-package-directory: trusted/verify/lean }
-      - name: Final theorem type and axioms
-        if: steps.ch.outputs.mods != ''
+          [[ "$MOD" =~ ^[A-Z][A-Za-z0-9]*$ ]] || { echo "::error::bad module name"; exit 1; }
+          python3 trusted/verify/lean/scripts/check_lean.py --trusted trusted --pr pr "$MOD"
+      - name: Put the vetted solution into the trusted tree
         env:
-          MODS: ${{ steps.ch.outputs.mods }}
-        run: python3 trusted/verify/lean/scripts/check_lean.py --trusted trusted --pr pr --lean $MODS
+          MOD: ${{ matrix.mod }}
+        run: cp --no-dereference "pr/verify/lean/Solutions/$MOD.lean" "trusted/verify/lean/Solutions/$MOD.lean"
+      - name: Install elan (pinned script)
+        run: |
+          set -euo pipefail
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/36ddaff586712bd1b667caf5ee2a55137eb5a89a/elan-init.sh -o elan-init.sh
+          sh elan-init.sh -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/mathlib
+          key: mathlib-${{ runner.os }}-${{ hashFiles('trusted/verify/lean/lean-toolchain', 'trusted/verify/lean/lake-manifest.json', 'trusted/verify/lean/lakefile.toml') }}
+      - name: Mathlib build cache
+        working-directory: trusted/verify/lean
+        run: |
+          set -euo pipefail
+          lake exe cache get
+      - name: Build the solution
+        working-directory: trusted/verify/lean
+        env:
+          MOD: ${{ matrix.mod }}
+        run: lake build "Solutions.$MOD"
+      - name: Final theorem type and axioms
+        env:
+          MOD: ${{ matrix.mod }}
+        run: python3 trusted/verify/lean/scripts/check_lean.py --trusted trusted --pr pr --lean "$MOD"
   certified:
+    needs: plan
+    if: needs.plan.outputs.certified != '[]'
+    name: certified (${{ matrix.id }})
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.certified) }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with: { persist-credentials: false }
+        with: { path: pr, persist-credentials: false }
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: trusted
+          persist-credentials: false
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with: { python-version: "3.12" }
-      - name: Runner and checker self-tests (exit codes are asserted exactly; a crash is NOT a rejection)
+      - name: Run the frozen checker from the base commit in the sandbox runner
+        env:
+          ID: ${{ matrix.id }}
+          FILE: ${{ matrix.file }}
         run: |
           set -u
-          E=verify/certified/checkers/example-sum-of-squares
-          expect() { want=$1; shift; set +e; "$@"; got=$?; set -e; if [ "$got" != "$want" ]; then echo "::error::expected exit $want, got $got: $*"; exit 1; fi; }
+          [[ "$ID" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]] || { echo "::error::bad id"; exit 1; }
+          [[ "$FILE" == "verify/certified/submissions/$ID/"* ]] || { echo "::error::bad path"; exit 1; }
+          [ -f "pr/$FILE" ] && [ ! -L "pr/$FILE" ] || { echo "::error::submission is not a regular file"; exit 1; }
+          set +e
+          python3 trusted/verify/run_checker.py "$ID" "pr/$FILE"
+          code=$?
           set -e
-          expect 0 python3 verify/run_checker.py example-sum-of-squares $E/example_good.json
-          expect 1 python3 verify/run_checker.py example-sum-of-squares $E/example_bad.json
-          expect 2 python3 verify/run_checker.py selftest-crash $E/example_good.json
-          expect 2 python3 verify/run_checker.py selftest-fork $E/example_good.json
-          expect 2 python3 verify/run_checker.py no-such-checker $E/example_good.json
+          case "$code" in
+            0) echo "accepted by $ID" ;;
+            1) echo "::error::rejected by the checker for $ID"; exit 1 ;;
+            *) echo "::error::runner error (exit $code): neither accepted nor rejected"; exit 2 ;;
+          esac
   tests:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with: { persist-credentials: false }
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with: { python-version: "3.12" }
-      - run: python -m unittest discover -s tools/bot
-      - run: python -m unittest discover -s verify/lean/scripts
+      - run: pip install -r site_src/requirements.txt
+      - name: Unit tests (bots, records, Lean checker script, certified checkers and runner)
+        run: |
+          set -euo pipefail
+          python -m unittest discover -s tools/bot
+          python -m unittest discover -s verify/lean/scripts
+          python -m unittest discover -s verify/certified
+      - name: Problems, build and site check
+        run: |
+          set -euo pipefail
+          python site_src/validate.py
+          python site_src/build.py
+          python site_src/check_site.py site
+  lean-selftest:
+    needs: plan
+    if: ${{ always() && (github.event_name == 'workflow_dispatch' || needs.plan.outputs.leantouch == 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - name: Install elan (pinned script)
+        run: |
+          set -euo pipefail
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/36ddaff586712bd1b667caf5ee2a55137eb5a89a/elan-init.sh -o elan-init.sh
+          sh elan-init.sh -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/mathlib
+          key: mathlib-${{ runner.os }}-${{ hashFiles('verify/lean/lean-toolchain', 'verify/lean/lake-manifest.json', 'verify/lean/lakefile.toml') }}
+      - name: Mathlib build cache
+        working-directory: verify/lean
+        run: lake exe cache get
+      - name: End-to-end self-test with the warm-up (reference proof accepted, bad proofs rejected)
+        run: |
+          set -u
+          expect() { want=$1; shift; set +e; "$@"; got=$?; set -e; if [ "$got" != "$want" ]; then echo "::error::expected exit $want, got $got: $*"; exit 1; fi; }
+          set -e
+          L=verify/lean; M=WarmupCauchySchwarz
+          chk() { python3 $L/scripts/check_lean.py --trusted . --pr . "$@"; }
+          cp $L/tests/solutions/$M.lean $L/Solutions/$M.lean
+          expect 0 chk $M
+          (cd $L && lake build Solutions.$M)
+          expect 0 chk --lean $M
+          for n in sorry axiom; do
+            cp $L/tests/negative/${M}_$n.lean $L/Solutions/$M.lean
+            expect 1 chk $M
+          done
+          cp $L/tests/negative/${M}_wrongtype.lean $L/Solutions/$M.lean
+          expect 0 chk $M
+          (cd $L && lake build Solutions.$M)
+          expect 1 chk --lean $M
+          rm $L/Solutions/$M.lean

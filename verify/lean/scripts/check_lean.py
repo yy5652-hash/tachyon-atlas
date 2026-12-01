@@ -125,7 +125,7 @@ def parse_axioms(output, name):
 def lean_check(mod, trusted):
     """Needs Lean. Runs in the TRUSTED tree (the vetted solution was copied in): the final theorem must have type
     `Mod.Claim` or `¬ Mod.Claim`, and its axioms must be allowed."""
-    errs, thm, ld = [], mod[0].lower() + mod[1:] + "_solved", Path(trusted) / "verify" / "lean"
+    errs, thm, ld = [], mod[0].lower() + mod[1:] + "_solved", Path(trusted).resolve() / "verify" / "lean"   # resolved: cwd changes below
     probe = ld / "Solutions" / f"_Check{mod}.lean"
     src = lambda ty: f"import Solutions.{mod}\nexample : {ty} := {thm}\n#print axioms {thm}\n"
     results = {}

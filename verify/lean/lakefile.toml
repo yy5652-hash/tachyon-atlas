@@ -1,18 +1,18 @@
-# Template. Dependencies are DECLARED, not fetched: nothing is downloaded until
-# someone runs `lake update` (CI does this; the local draft machine does not).
-# Pin real revisions (full commit SHAs) before the first real run.
+# Lean verification project, pinned. Mathlib is pinned by tag `v4.36.0` (commit fc4f59e5…, matching lean-toolchain)
+# and, with all transitive packages, by the committed lake-manifest.json: CI never runs `lake update`.
+# The Mathlib build cache is fetched with `lake exe cache get` (see .github/workflows/verify.yml). Never fetch it
+# on the disk-limited maintainer machine: Lean runs only in GitHub Actions.
 name = "TachyonAtlas"
 defaultTargets = ["Statements", "Solutions"]
+
+[leanOptions]
+relaxedAutoImplicit = false
+autoImplicit = false
 
 [[require]]
 name = "mathlib"
 scope = "leanprover-community"
-# rev = "<mathlib commit SHA matching lean-toolchain>"
-
-[[require]]
-name = "PhysLib"
-git = "https://github.com/leanprover-community/physlib"   # confirm the canonical URL before use
-# rev = "<PhysLib commit SHA>"
+rev = "v4.36.0"
 
 [[lean_lib]]
 name = "Statements"

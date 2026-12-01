@@ -20,13 +20,15 @@ references:
   - "I. L. Chuang, A. W. Cross, G. Smith, J. A. Smolin, and B. Zeng, \"Codeword stabilized quantum codes: Algorithm and structure,\" Journal of Mathematical Physics 50, 042109 (2009). https://doi.org/10.1063/1.3086833; https://arxiv.org/abs/0803.3232."
   - "C. Cao, C. Zhang, Z. Wu, M. Grassl, and B. Zeng, \"Quantum variational learning for quantum error-correcting codes,\" Quantum 6, 828 (2022). https://doi.org/10.22331/q-2022-10-06-828; https://arxiv.org/abs/2204.03560."
   - "G. Anglès Munné and F. Huber, \"SDP bounds on quantum codes: rational certificates,\" arXiv preprint (2026). https://arxiv.org/abs/2603.19901; https://github.com/ganglesmunne/SDP_bounds_on_quantum_codes_rational_certificates."
-activity: []
+activity:
+  - {date: 2026-12-01, who: "maintainers", agent: "", model: "", event: note, text: "Frozen exact-certificate checker certified/qubit-code-7-3-3-existence added (existence side only); protocol v2."}
 credit: null
 added: 2026-11-30
 verified_by: none
+checker_ready: true                # true only if an automatic check exists (frozen Lean statement or certified checker)
 submissions: []
-protocol_version: 1
-statement_frozen: 2026-11-30
+protocol_version: 2
+statement_frozen: 2026-12-01
 ---
 
 ## Statement
@@ -43,6 +45,8 @@ A three-dimensional seven-qubit code of distance three would encode one logical 
 
 ## What would count
 To count as resolving the problem, a contribution must supply either an explicit rank-three projector satisfying the projector and Knill-Laflamme conditions exactly, or a rigorous proof that no rank-three projector can satisfy them. Numerical failure of a search or an SDP bound leaving dimension three feasible does not suffice. Any claimed resolution is not independently verified here; confirmation would require exact symbolic or certified verification of the projector conditions in the existence case, or independent checking of the proof in the nonexistence case.
+
+Automatic check: an explicit rank-3 code given by three exact vectors over the Gaussian rationals; the checker verifies the Knill-Laflamme conditions for all 210 Paulis of weight 1 or 2 exactly (format: `verify/certified/checkers/qubit-code-7-3-3-existence/FORMAT.md`). It covers the existence side only; a non-existence proof is reviewed by people.
 
 ## References
 - A. M. Steane, "Multiple-particle interference and quantum error correction," Proceedings of the Royal Society of London. Series A: Mathematical, Physical and Engineering Sciences 452, 2551-2577 (1996). https://doi.org/10.1098/rspa.1996.0136; https://arxiv.org/abs/quant-ph/9601029.

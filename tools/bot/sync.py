@@ -49,6 +49,26 @@ def submissions(gh, problems):
     return out
 
 
+def queues(gh, problems):
+    """Disputes and new-problem proposals (open or closed), for the maintainers' dashboard."""
+    out = {"disputes": [], "proposals": []}
+    for kind, key in (("dispute", "disputes"), ("new-problem", "proposals")):
+        for i in sorted(gh.list_issues(label=kind), key=lambda x: x["number"]):
+            if not C.issue_id(i):
+                continue
+            f = C.parse_form(i.get("body"), [x[1] for x in I.SPEC[kind]])
+            row = {"id": C.issue_id(i), "issue": i["number"], "url": i.get("html_url", ""),
+                   "status": "closed" if i.get("state") == "closed" else "open", "date": (i.get("created_at") or "")[:10],
+                   "author": i["user"]["login"]}
+            if kind == "dispute":
+                pid = f.get("Problem id", "").strip()
+                row.update({"problem": pid if pid in problems else "", "target": f.get("What is disputed", "")[:80], "ref": f.get("Submission or record id", "")[:40]})
+            else:
+                row.update({"title": f.get("Title", "")[:120], "check": f.get("Check required", "")[:40]})
+            out[key].append(row)
+    return out
+
+
 def run(gh, problems, now):
     recover_ids(gh, problems)
     leases, changed = L.run_all(gh, now)
@@ -67,7 +87,10 @@ def main():
     gh = C.make_gh(a.dry_run, a.issues)
     now = C.parse_ts(a.now) if a.now else C.now_utc()
     subs, claims, changed = run(gh, C.known_problems(), now)
+    q = queues(gh, C.known_problems())
     if a.write and not a.dry_run:
+        C.write_json(Path(a.data_dir) / "disputes.json", {"disputes": q["disputes"]})
+        C.write_json(Path(a.data_dir) / "proposals.json", {"proposals": q["proposals"]})
         C.write_json(Path(a.data_dir) / "submissions.json", subs)
         C.write_json(Path(a.data_dir) / "claims.json", claims)
     else:

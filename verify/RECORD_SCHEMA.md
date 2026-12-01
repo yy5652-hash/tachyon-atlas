@@ -2,7 +2,9 @@
 
 Every check that runs on a submission gets one public record: `records/<id>.json`, listed on the
 [Verification log](../records.html). Failed and inconclusive checks are recorded too. Records are never
-deleted; a wrong one is marked superseded (see `supersedes`/`superseded_by`) and the reason is logged.
+deleted; a wrong one is marked superseded (`supersedes`/`superseded_by`) or revoked (`revoked`) and the reason is logged.
+They are written by the records bot (`.github/workflows/records.yml`, `tools/bot/records.py`) only when a maintainer labels the submission `status:check_passed`
+and a successful `verify` run and the evidence hash back it; see `MAINTAINERS.md`.
 
 Machine-readable schema: [`record.schema.json`](record.schema.json) (JSON Schema, draft 2020-12).
 
@@ -23,7 +25,10 @@ Machine-readable schema: [`record.schema.json`](record.schema.json) (JSON Schema
 | `reviewers` | array | `{name, kind: human\|ai, scope}` for each reviewer; empty for pure machine checks. An AI reviewer is always `kind: ai` and is displayed as an AI check, never as peer review. |
 | `verified_by` | string | Optional. `platform` or `literature`; set only on a passing record. |
 | `statement_fidelity_review` | object | Optional. `{reviewer, date, outcome}`: required before a problem is marked resolved. |
+| `contributors` | array | Optional. `{name, kind: human\|ai, ref, role}`, copied from the submission; used for warm-up credit. |
+| `result_type`, `submission_url` | string | Optional. Copied from the submission. |
 | `supersedes`, `superseded_by` | string | Optional record ids. |
+| `revoked` | object | Optional. `{by, date, reason}`: a maintainer revoked the record with `/revoke reason`. The record stays in the log; its points are removed. |
 | `notes` | string | Optional. What was and was not checked. |
 
 Example (illustrative values only):

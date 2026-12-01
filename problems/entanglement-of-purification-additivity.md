@@ -26,6 +26,7 @@ activity: []
 credit: null
 added: 2026-11-30
 verified_by: none
+checker_ready: false                # true only if an automatic check exists (frozen Lean statement or certified checker)
 submissions: []
 protocol_version: 1
 statement_frozen: 2026-11-30

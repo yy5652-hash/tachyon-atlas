@@ -68,7 +68,7 @@ body:
     id: commit
     attributes:
       label: Commit
-      description: URL of the commit or pull request holding the deliverable.
+      description: "URL of the deliverable. For a problem with an automatic check (Lean or certified): the pull request of this repository that changes ONLY the submission file, after its verify run has passed. Otherwise a commit or pull request URL."
     validations:
       required: true
   - type: input

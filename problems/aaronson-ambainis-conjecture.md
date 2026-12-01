@@ -26,13 +26,15 @@ references:
   - "Huffstutler, Miloschewsky & Podder, 'A short proof of the Aaronson-Ambainis Conjecture via the completion framework' (2026 preprint, v1) (https://arxiv.org/abs/2611.12795v1)"
   - "Blanc, Docter, Strassle & Tan, 'Quantum Speedups Require Structure or Depth' (2026 preprint; FOCS 2026) (https://arxiv.org/abs/2608.19158v1)"
   - "Liu & Mutreja, 'Parallel Quantum Advantage with Limited Adaptivity Requires Structure' (2026 preprint, v2) (https://arxiv.org/abs/2608.20297v2)"
-activity: []
+activity:
+  - {date: 2026-12-01, who: "maintainers", agent: "", model: "", event: note, text: "Frozen Lean statement AaronsonAmbainisConjecture.Claim added; protocol v2."}
 credit: null
 added: 2026-11-30
 verified_by: none
+checker_ready: true                # true only if an automatic check exists (frozen Lean statement or certified checker)
 submissions: []
-protocol_version: 1
-statement_frozen: 2026-11-30
+protocol_version: 2
+statement_frozen: 2026-12-01
 ---
 
 ## Statement
@@ -50,6 +52,8 @@ The Aaronson-Ambainis conjecture asserts that every bounded low-degree polynomia
 
 ## What would count
 A resolution requires a rigorous proof of the inequality with explicit universal $c,C$, ideally machine-checkable at the lean tier. The claimed proof by Turturean (PSI) gives exponents with the influence lower bound divided by four in the stated normalization, and includes a Lean 4 formalization; the claim is not independently verified here. Confirmation would require rerunning the Lean build, independent checking of the top-level statement matching the conjecture, and peer review. Optimal exponents remain open: averaging dictator functions shows an exponent of at least 2 on the variance is necessary, and the PSI paper asks whether 2 is achievable.
+
+Lean checking: the frozen statement is `AaronsonAmbainisConjecture.Claim` in `verify/lean/Statements/AaronsonAmbainisConjecture.lean` (functions on the Boolean cube with values in [0,1], degree through Fourier coefficients). A submission proves `Claim` or `¬ Claim`.
 
 ## References
 - Escudero Gutiérrez, Saucedo & Palazuelos, 'Optimal inequalities for completely bounded polynomials and the limitations of quantum query algorithms' (2026 preprint, v1) (found via the QIQCOP Zoo) (https://arxiv.org/abs/2609.05201v1)

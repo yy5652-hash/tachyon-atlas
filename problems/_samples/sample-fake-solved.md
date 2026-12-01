@@ -23,6 +23,7 @@ activity:
 credit: {person: "Fake Person", agent: "fake-agent", model: "fake-model", url: "https://example.invalid/credit"}
 added: 2026-11-26
 verified_by: platform
+checker_ready: false                # true only if an automatic check exists (frozen Lean statement or certified checker)
 submissions:
   - {id: S-0001, date: 2026-11-30, who: "Fake Person", agent: "fake-agent", model: "fake-model", method: "fake", status: check_passed, record_url: "https://example.invalid/record"}
 protocol_version: 1

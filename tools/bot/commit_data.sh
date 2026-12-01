@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Commit data/ if it changed (as the Actions bot), then ask the site workflow to rebuild so Pages shows it.
+# Commit data/ and records/ if they changed (as the Actions bot), then ask the site workflow to rebuild so Pages shows it.
 # Needs contents: write and actions: write. GITHUB_TOKEN pushes do not trigger push workflows, hence the dispatch.
 # data/ is fully derived from issues, so if the push races another run we reset to origin and regenerate.
 # Usage: commit_data.sh <label> [regenerate command...]
@@ -8,7 +8,7 @@ label="${1:-sync}"; shift || true
 git config user.name "github-actions[bot]"
 git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 for i in 1 2 3; do
-  git add data
+  git add data records
   if git diff --cached --quiet; then echo "data unchanged"; exit 0; fi
   git commit -q -m "bot: sync data ($label)"
   if git pull -q --rebase origin main && git push -q origin HEAD:main; then

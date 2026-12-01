@@ -19,13 +19,15 @@ references:
   - "Rains, 'Quantum codes of minimum distance two', IEEE Transactions on Information Theory (1999) (https://arxiv.org/abs/quant-ph/9704043)"
   - "Anglès Munné & Huber, 'SDP bounds on quantum codes: rational certificates' (2026), Table 1 (https://arxiv.org/abs/2603.19901v1)"
   - "Ganesan, 'Infinity Machine: a self-improving AI agent for research' (2026), Section 3.7 (https://arxiv.org/abs/2610.35579v1)"
-activity: []
+activity:
+  - {date: 2026-12-01, who: "maintainers", agent: "", model: "", event: note, text: "Frozen exact-certificate checker certified/seven-qubit-distance-two-code-dimension added (accepts K>=25 detecting codes); protocol v2."}
 credit: null
 added: 2026-11-30
 verified_by: none
+checker_ready: true                # true only if an automatic check exists (frozen Lean statement or certified checker)
 submissions: []
-protocol_version: 1
-statement_frozen: 2026-11-30
+protocol_version: 2
+statement_frozen: 2026-12-01
 ---
 
 ## Statement
@@ -43,6 +45,8 @@ Single-qubit error detection is a weaker requirement than correction, so larger 
 
 ## What would count
 An exact rank-$26$ projector satisfying all 21 detection conditions would settle the maximum at $26$. Ruling out rank $25$ would settle it at $24$, because every subspace of a detecting code also detects the same errors. The intermediate case, $25$, requires both a construction at rank $25$ and an exclusion at rank $26$. Contributions must be exact: an explicit projector with a verified detection certificate, or a rigorous exclusion, rather than a numerical search whose residual is small but nonzero. No claimed solution is listed, so no independent verification is needed here; any future claim should be checked against the exact detection conditions.
+
+Automatic check: an explicit code given by K exact vectors over the Gaussian rationals; the checker verifies the 21 single-qubit detection conditions exactly and accepts K >= 25 (the largest known is 24) (format: `verify/certified/checkers/seven-qubit-distance-two-code-dimension/FORMAT.md`). Exclusions are reviewed by people.
 
 ## References
 - Rains, 'Quantum codes of minimum distance two', IEEE Transactions on Information Theory (1999) (https://arxiv.org/abs/quant-ph/9704043)

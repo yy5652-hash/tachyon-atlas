@@ -25,13 +25,15 @@ references:
   - "Appleby, Flammia & Kopp, 'The twisted convolution identity and ghost r-SICs from finite quantum dilogarithms' (2026 preprint, v1) (https://arxiv.org/abs/2609.39192v1)"
   - "Khodaiemehr, 'From Ghost SICs to SIC-POVMs: A Galois Reduction of Zauner's Conjecture' (2026 preprint, v1) (https://arxiv.org/abs/2611.01524v1)"
   - "IQOQI Vienna, Open Quantum Problems, #23 SIC POVMs and Zauner's Conjecture (cross-reference, link only) (https://oqp.iqoqi.oeaw.ac.at/sic-povms-and-zauners-conjecture/)"
-activity: []
+activity:
+  - {date: 2026-12-01, who: "maintainers", agent: "", model: "", event: note, text: "Frozen Lean statement SicPovmExistence.Claim (SICs exist in every dimension d>=2) added; protocol v2."}
 credit: null
 added: 2026-11-30
 verified_by: none
+checker_ready: true                # true only if an automatic check exists (frozen Lean statement or certified checker)
 submissions: []
-protocol_version: 1
-statement_frozen: 2026-11-30
+protocol_version: 2
+statement_frozen: 2026-12-01
 ---
 
 ## Statement
@@ -50,6 +52,8 @@ A SIC-POVM is the minimal measurement that determines an arbitrary quantum state
 
 ## What would count
 A resolution must supply a complete proof for all dimensions or a certified nonexistence result. The present status is "claimed": the Radchenko-Wheeler manuscript is unreviewed, states that much of it was language-model generated then checked and edited by the authors, and no independent check was found. Independent verification of the cited Appleby-Flammia-Kopp hypotheses and of the twisted convolution identity would be needed to confirm the claim.
+
+Lean checking: the frozen statement is `SicPovmExistence.Claim` in `verify/lean/Statements/SicPovmExistence.lean` (for all d>=2, d^2 unit vectors with squared overlaps 1/(d+1)). A submission proves `Claim` or `¬ Claim`.
 
 ## References
 - Renes, Blume-Kohout, Scott & Caves, 'Symmetric informationally complete quantum measurements', J. Math. Phys. 45, 2171 (2004) (https://arxiv.org/abs/quant-ph/0310075)

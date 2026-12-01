@@ -160,6 +160,22 @@ class GH:
     def list_comments(self, n):
         return self._pages(f"/issues/{n}/comments")
 
+    def api_get(self, path):
+        """GET a repository REST path (JSON). Raises RuntimeError on HTTP errors, including 404."""
+        return self._req("GET", path)[0]
+
+    def raw_file(self, path, ref):
+        """Bytes of a file at a commit (contents API, raw media type)."""
+        url = f"{self.api}/repos/{self.repo}/contents/{urllib.parse.quote(path)}?ref={ref}"
+        req = urllib.request.Request(url, headers={
+            "Authorization": f"Bearer {self.token}", "Accept": "application/vnd.github.raw+json",
+            "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "tachyon-atlas-bot"})
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                return r.read()
+        except urllib.error.HTTPError as e:
+            raise RuntimeError(f"GET {path}@{ref}: HTTP {e.code}")
+
     def ensure_label(self, name):
         color = LABEL_COLORS.get(name.split(":")[0], "ededed")
         try:
@@ -211,7 +227,9 @@ class FakeGH:
     """In-memory stand-in used by the unit tests and --dry-run. `issues` are REST-shaped dicts, each with an
     optional "comments" list of {user:{login,type}, body, created_at}."""
 
-    def __init__(self, issues=None, quiet=False):
+    def __init__(self, issues=None, quiet=False, data=None, files=None):
+        self.data = dict(data or {})      # REST path -> JSON, for api_get
+        self.files = dict(files or {})    # (path, ref) -> bytes, for raw_file
         self.issues = {i["number"]: i for i in (issues or [])}
         for i in self.issues.values():
             i.setdefault("labels", [])
@@ -234,6 +252,16 @@ class FakeGH:
 
     def list_comments(self, n):
         return self.issues[n]["comments"]
+
+    def api_get(self, path):
+        if path not in self.data:
+            raise RuntimeError(f"GET {path}: HTTP 404")
+        return self.data[path]
+
+    def raw_file(self, path, ref):
+        if (path, ref) not in self.files:
+            raise RuntimeError(f"GET {path}@{ref}: HTTP 404")
+        return self.files[(path, ref)]
 
     def add_labels(self, n, names):
         cur = self.issues[n]["labels"]

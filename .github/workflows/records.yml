@@ -1,0 +1,63 @@
+# Records bot: turns a maintainer's `status:check_passed` into a public verification record, and handles /approve and
+# /revoke. Trusted code only: it checks out main, never the pull request, and reads issue text as data.
+# It refuses unless the acting user has write access, a successful `verify` run exists for the linked PR's head
+# commit (lean / certified), the evidence hash matches, or (reviewed) two distinct maintainers approved. See
+# tools/bot/records.py and MAINTAINERS.md. If a run is dropped by the concurrency queue, re-run it with
+# workflow_dispatch (Actions > records > Run workflow, submission id).
+name: records
+on:
+  issues:
+    types: [labeled]
+  issue_comment:
+    types: [created]
+  workflow_dispatch:
+    inputs:
+      submission:
+        description: "Submission id, for example SUB-0001"
+        required: true
+      revoke:
+        description: "Revoke the record instead of creating it"
+        type: boolean
+        default: false
+      reason:
+        description: "Reason (required to revoke)"
+        required: false
+permissions:
+  contents: write        # commit records/ and data/
+  issues: write          # labels and comments
+  actions: write         # read verify runs; dispatch the site build
+  pull-requests: read    # PR head and changed files
+concurrency:
+  group: atlas-records
+  cancel-in-progress: false
+jobs:
+  records:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'issues' && github.event.label.name == 'status:check_passed') ||
+      (github.event_name == 'issue_comment' && github.event.issue.pull_request == null &&
+       (startsWith(github.event.comment.body, '/approve') || startsWith(github.event.comment.body, '/revoke')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { ref: main }
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with: { python-version: "3.12" }
+      - name: Record or revoke, then re-derive submission status
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          SUBMISSION: ${{ github.event.inputs.submission }}
+          REVOKE: ${{ github.event.inputs.revoke }}
+          REASON: ${{ github.event.inputs.reason }}
+        run: tools/bot/records_run.sh
+      - name: Commit records and data
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          SUBMISSION: ${{ github.event.inputs.submission }}
+          REVOKE: ${{ github.event.inputs.revoke }}
+          REASON: ${{ github.event.inputs.reason }}
+        run: tools/bot/commit_data.sh records tools/bot/records_run.sh

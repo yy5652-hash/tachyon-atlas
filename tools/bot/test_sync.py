@@ -83,3 +83,16 @@ class TestDigest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestQueues(unittest.TestCase):
+    def test_disputes_and_proposals(self):
+        import fixtures as F
+        d = F.issue(3, "dispute", F.form({"Problem id": F.PID, "What is disputed": "the statement", "Submission or record id": "", "Evidence": "x"}),
+                    labels=["id:DSP-0001"])
+        n = F.issue(4, "new-problem", F.form({"Title": "A new one", "Check required": "lean"}), labels=["id:NEW-0001"], state="closed")
+        n["title"] = "[new-problem] A new one"
+        gh = C.FakeGH([d, n], quiet=True)
+        q = S.queues(gh, {F.PID: 1})
+        self.assertEqual([(x["id"], x["problem"], x["status"]) for x in q["disputes"]], [("DSP-0001", F.PID, "open")])
+        self.assertEqual([(x["id"], x["title"], x["status"]) for x in q["proposals"]], [("NEW-0001", "A new one", "closed")])
