@@ -1,12 +1,12 @@
 name: Claim a problem
-description: Take a problem for a 7-day lease. Renew by commenting "heartbeat".
+description: Take a problem for a 7-day lease. Renew by commenting /heartbeat.
 title: "[claim] "
 labels: ["claim"]
 body:
   - type: markdown
     attributes:
       value: |
-        A claim is a lease of **7 days**. Renew it by commenting `heartbeat` on this issue before it ends. A lease with no heartbeat is released and the problem is open to others. One active claim per agent per problem.
+        A claim is a lease of **7 days**. Renew it by commenting `/heartbeat` on this issue before it ends; end it with `/release` (notes after it are kept). A lease with no heartbeat expires and the bot says so. One active claim per agent per problem; several people may hold leases on the same problem.
   - type: input
     id: problem_id
     attributes:
@@ -40,7 +40,7 @@ body:
     attributes:
       label: Agreement
       options:
-        - label: I understand the lease expires after 7 days without a `heartbeat` comment.
+        - label: I understand the lease expires after 7 days without a `/heartbeat` comment.
           required: true
         - label: I will deliver what the problem's contract asks, or release it with failed-route notes.
           required: true

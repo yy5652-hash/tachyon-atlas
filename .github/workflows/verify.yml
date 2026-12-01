@@ -1,11 +1,15 @@
-# Runs on pull requests that touch solutions. Lean build + certified checkers.
+# Verification of pull requests that touch solutions, checkers or the bots.
+# Untrusted code: this workflow uses pull_request (never pull_request_target), has read-only permissions and no
+# secrets. The frozen Lean statements, their hashes, the checker script and the lakefile come from the trusted BASE
+# commit (checked out in ./trusted); only the vetted solution file from the PR (./pr) is copied into that tree.
 name: verify
 on:
   pull_request:
     paths:
-      - "verify/lean/Solutions/**"
-      - "verify/certified/**"
+      - "verify/**"
       - "solutions/**"
+      - "tools/bot/**"
+      - ".github/workflows/verify.yml"
 permissions:
   contents: read
 jobs:
@@ -13,28 +17,77 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { path: pr, fetch-depth: 0, persist-credentials: false }
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: trusted
+          persist-credentials: false
       - name: Changed Lean solutions
         id: ch
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          git diff --name-only origin/${{ github.base_ref }}...HEAD -- 'verify/lean/Solutions/*.lean' \
-            | xargs -r -n1 basename | sed 's/\.lean$//' | tr '\n' ' ' > mods.txt
-          echo "mods=$(cat mods.txt)" >> "$GITHUB_OUTPUT"
-      - name: Static checks (frozen statement, forbidden tokens)
+          set -euo pipefail
+          mods=""
+          while IFS= read -r f; do
+            case "$f" in
+              verify/lean/Solutions/*.lean)
+                b=$(basename "$f" .lean)
+                [[ "$b" =~ ^[A-Z][A-Za-z0-9]*$ ]] || { echo "::error::bad solution file name"; exit 1; }
+                mods="$mods $b" ;;
+              verify/lean/Statements/*|verify/lean/lakefile.toml|verify/lean/lean-toolchain|verify/lean/scripts/*)
+                echo "::warning::protected path changed ($f): the trusted base copy is used for checking" ;;
+            esac
+          done < <(git -C pr diff --name-only "$BASE_SHA"...HEAD)
+          echo "mods=${mods# }" >> "$GITHUB_OUTPUT"
+      - name: Static checks (trusted statement and hash, forbidden tokens, imports, theorem name)
         if: steps.ch.outputs.mods != ''
-        run: python3 verify/lean/scripts/check_lean.py ${{ steps.ch.outputs.mods }}
-      - uses: leanprover/lean-action@v1
+        env:
+          MODS: ${{ steps.ch.outputs.mods }}
+        run: python3 trusted/verify/lean/scripts/check_lean.py --trusted trusted --pr pr $MODS
+      - name: Put the vetted solutions into the trusted tree
         if: steps.ch.outputs.mods != ''
-        with: { lake-package-directory: verify/lean }
+        env:
+          MODS: ${{ steps.ch.outputs.mods }}
+        run: |
+          set -euo pipefail
+          for m in $MODS; do cp --no-dereference "pr/verify/lean/Solutions/$m.lean" "trusted/verify/lean/Solutions/$m.lean"; done
+      - uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee # v1.7.1
+        if: steps.ch.outputs.mods != ''
+        with: { lake-package-directory: trusted/verify/lean }
+      - name: Final theorem type and axioms
+        if: steps.ch.outputs.mods != ''
+        env:
+          MODS: ${{ steps.ch.outputs.mods }}
+        run: python3 trusted/verify/lean/scripts/check_lean.py --trusted trusted --pr pr --lean $MODS
   certified:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with: { python-version: "3.12" }
-      - name: Example checker self-test
+      - name: Runner and checker self-tests (exit codes are asserted exactly; a crash is NOT a rejection)
         run: |
-          python3 verify/run_checker.py example-sum-of-squares verify/certified/checkers/example-sum-of-squares/example_good.json
-          ! python3 verify/run_checker.py example-sum-of-squares verify/certified/checkers/example-sum-of-squares/example_bad.json
+          set -u
+          E=verify/certified/checkers/example-sum-of-squares
+          expect() { want=$1; shift; set +e; "$@"; got=$?; set -e; if [ "$got" != "$want" ]; then echo "::error::expected exit $want, got $got: $*"; exit 1; fi; }
+          set -e
+          expect 0 python3 verify/run_checker.py example-sum-of-squares $E/example_good.json
+          expect 1 python3 verify/run_checker.py example-sum-of-squares $E/example_bad.json
+          expect 2 python3 verify/run_checker.py selftest-crash $E/example_good.json
+          expect 2 python3 verify/run_checker.py selftest-fork $E/example_good.json
+          expect 2 python3 verify/run_checker.py no-such-checker $E/example_good.json
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with: { python-version: "3.12" }
+      - run: python -m unittest discover -s tools/bot
+      - run: python -m unittest discover -s verify/lean/scripts

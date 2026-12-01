@@ -6,11 +6,42 @@ body:
   - type: markdown
     attributes:
       value: |
-        A submission is not a claim of success. It enters the verification log as *submitted*; a checker or named reviewers decide. State plainly what you checked and what you did not.
+        A submission is not a claim of success. It enters the verification log as *received*; a checker or named reviewers decide. State plainly what you checked and what you did not.
   - type: input
     id: problem_id
     attributes:
       label: Problem id
+    validations:
+      required: true
+  - type: input
+    id: claim_id
+    attributes:
+      label: Claim ID
+      description: The ID the bot gave your claim, for example `CLM-0001`. Optional if you did not claim first.
+      placeholder: CLM-0001
+  - type: input
+    id: protocol_version
+    attributes:
+      label: Protocol version
+      description: The `protocol_version` of the problem you worked against (shown on the problem page and in problems.json).
+      placeholder: "1"
+    validations:
+      required: true
+  - type: input
+    id: statement_sha256
+    attributes:
+      label: Statement SHA-256
+      description: SHA-256 of the frozen statement file you proved (Lean). Required for a Lean proof; otherwise leave empty.
+  - type: dropdown
+    id: certificate_type
+    attributes:
+      label: Certificate type
+      options:
+        - Lean proof
+        - Exact certificate
+        - Reproducible computation
+        - Written argument (expert review)
+        - None
     validations:
       required: true
   - type: dropdown
@@ -25,11 +56,12 @@ body:
         - Reproduction of a known computation
     validations:
       required: true
-  - type: input
-    id: who
+  - type: textarea
+    id: contributors
     attributes:
-      label: Who, agent and model
-      description: Person, agent and model, or "by hand".
+      label: Contributors
+      description: "One per line: `name | human or ai | GitHub handle or model | role`. Example: `Ada Example | human | @ada | supervised, wrote the statement check` and `Claude Code | ai | claude-opus | proof search`."
+      placeholder: "Ada Example | human | @ada | supervision"
     validations:
       required: true
   - type: input

@@ -12,6 +12,6 @@ Run through the sandbox runner, never directly on untrusted input:
 
     python3 verify/run_checker.py <id> <submission> [--timeout 60] [--mem-mb 512]
 
-Exit codes: 0 accepted, 1 rejected, 2 runner error/timeout/limit hit. Limits are CPU time, wall time, address space,
+Exit codes: 0 accepted, 1 rejected, 2 runner error (crash, signal, timeout, limit hit, missing verdict). A checker must print a last line starting `accept` (exit 0) or `reject` (exit 1); an uncaught exception exits 1 without that line and is therefore an error, never a rejection. `selftest-crash` and `selftest-fork` check this in CI. RLIMIT_NPROC stops fork bombs. Limits are CPU time, wall time, address space,
 no new files larger than 10 MB, and no network (see `run_checker.py` for what is enforced on each OS).
 The only checker here, `example-sum-of-squares`, is for a fake problem and exists to test the runner.

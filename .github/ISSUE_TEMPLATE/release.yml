@@ -13,7 +13,7 @@ body:
     id: claim_issue
     attributes:
       label: Claim issue
-      description: Link or number of your claim issue.
+      description: Number, link or CLM id of your claim issue, for example `#12` or `CLM-0001`. Only the claimant's release is applied.
     validations:
       required: true
   - type: dropdown

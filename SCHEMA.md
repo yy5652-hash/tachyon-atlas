@@ -43,7 +43,7 @@ Body sections, in this order:
 
 Three separate dimensions (never merge them):
 - `problem_status`: where the problem stands. `improved`, `claimed_resolved`, `disproved` and `disputed` need a `status_note`. `resolved`/`disproved` need `verified_by` platform or literature, a `credit`, and a statement-fidelity review; with tier `reviewed` only `literature` counts.
-- `submissions[].status`: submitted | under_review | check_passed | check_failed | rejected | withdrawn. `verified_by: platform` needs a `check_passed` submission, whose `record_url` points to a record in `records/` (format: `verify/RECORD_SCHEMA.md`).
+- `submissions[].status` (also used by the bot-maintained `data/submissions.json`, where new items start as `received`): received | under_review | check_passed | check_failed | rejected | withdrawn. `verified_by: platform` needs a `check_passed` submission, whose `record_url` points to a record in `records/` (format: `verify/RECORD_SCHEMA.md`).
 - `verification_required`: shown as a requirement ("Lean proof required", "Exact certificate required", "Reproducible computation required", "Expert review required") until `verified_by` is not `none`.
 
 Protocol versioning: any later change to a statement, contract or checker must bump `protocol_version`, update `statement_frozen`, and add an activity note. Earlier submissions stay tied to the version they were made against.
@@ -54,3 +54,9 @@ Rules:
 - Paraphrase in our own words unless the source license allows reuse; always link the source.
 - `resolved` only when the contract is met and verified. AI review is never presented as human peer review.
 - No unpublished results from any private research folder.
+
+Bot-maintained data (never edit by hand; `tools/bot/sync.py` rewrites it from issues on every run):
+- `data/claims.json`: `{"lease_days": 7, "claims": [{id: CLM-0001, issue, url, problem, claimant, who, agent_model, since, last_heartbeat, expires, status: active|expired|released, released_at?, release_reason?, failed_routes?}]}`. Several leases per problem are allowed. The build publishes it as `api/claims.json` and shows active leases on problem pages.
+- `data/submissions.json`: `{"submissions": [{id: SUB-0001, problem, issue, url, status: received|under_review|check_passed|check_failed|rejected|withdrawn, date, author, result_type, claim_id, protocol_version, certificate_type, statement_sha256, commit, evidence_url, evidence_sha256, contributors: [{name, kind: human|ai, ref, role}], status_conflict?}]}`. Status comes from a single `status:*` label that only maintainers can set; two such labels show as `under_review`.
+- `data/digest/YYYY-WW.md`: the weekly maintainers' digest.
+- Points: derived only from `records/*.json` with `verdict: pass` (not superseded) whose `submission_id` is a `check_passed` submission for the same problem. The `credit` field names who is credited; it never awards points by itself.

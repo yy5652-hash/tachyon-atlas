@@ -35,6 +35,9 @@ The local commit history contains a personal author name and local hostname, so 
 current tree under that identity (dry run); `--push` really creates the branch, adds the remote and pushes.
 `PLAN.md`, `REVIEW_catalog.md` and `.claude/` are internal and untracked (listed in `.gitignore`).
 
+## Bot data
+`data/claims.json` and `data/submissions.json` are written by `tools/bot/sync.py` (Actions) and read by the build: active leases and submissions on problem pages, `api/claims.json`, `api/submissions.json`, and the leaderboard gate (points need a passing record plus a `check_passed` submission). Bad entries are skipped with a warning; `validate.py` reports them. Run the bot tests with `python3 -m unittest discover -s tools/bot`.
+
 ## Notes
 - Math is KaTeX 0.16.9 from cdnjs with SRI; if it does not load, the TeX source stays visible.
 - Contributor Markdown cannot inject raw HTML; unsafe link schemes are neutralised.

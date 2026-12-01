@@ -43,7 +43,7 @@ REQ = {"lean": "Lean proof required", "certified": "Exact certificate required",
 DONE = {"lean": "Lean-checked", "certified": "Certificate verified",
         "reproducible": "Reproduced", "reviewed": "Reviewed by named experts"}
 VERIFIED_BY = {"none": "Not verified", "platform": "Platform-verified", "literature": "Literature-confirmed"}
-SUB_STATUSES = {"submitted": "Submitted", "under_review": "Under review", "check_passed": "Check passed",
+SUB_STATUSES = {"received": "Received", "under_review": "Under review", "check_passed": "Check passed",
                 "check_failed": "Check failed", "rejected": "Rejected", "withdrawn": "Withdrawn"}
 SUB_KEYS = ("id", "date", "who", "agent", "model", "method", "status", "record_url")
 EVENTS = {"took", "handed_back", "note", "claimed", "verified"}
@@ -452,7 +452,7 @@ def page_list(ps):
     return layout("Problems", body, 0, "list.html", scripts=("list.js",), desc=f"Browse {n} open physics problems by field, status and verification tier. Each entry states what counts as a result and how it will be checked.")
 
 
-def page_problem(p):
+def page_problem(p, claims=(), bot_subs=()):
     pid = p["id"]; r = "../"
     s = p["source"]
     base = CFG.get("base_url", "")
@@ -475,7 +475,31 @@ def page_problem(p):
         f'<br><span>{E(x.get("method", ""))}'
         + (f' · <a rel="noopener" href="{E(safe_url(x.get("record_url")))}">record</a>' if safe_url(x.get("record_url")) else "") + '</span></li>'
         for x in p["submissions"])
+    bsubs = "".join(
+        f'<li><b>{E(x["id"])}</b> <b>{E(SUB_STATUSES[x["status"]])}</b> <time datetime="{E(x["date"])}">{E(x["date"])}</time> {E(x.get("author", ""))}'
+        f'<br><span>{E(x.get("result_type", ""))}{(" · " + E(x["certificate_type"])) if x.get("certificate_type") else ""}'
+        + (f' · <a rel="noopener" href="{E(safe_url(x.get("url")))}">issue #{E(x["issue"])}</a>' if safe_url(x.get("url")) else f' · issue #{E(x["issue"])}')
+        + (' · <em>conflicting status labels: shown as under review</em>' if x.get("status_conflict") else '') + '</span></li>'
+        for x in bot_subs)
+    subs = subs + bsubs
     subs = f'<ol class="log">{subs}</ol>' if subs else '<p class="empty">No submissions yet. A submission is an <a rel="noopener" href="' + issue_url("submission", pid) + '">issue</a> that links your evidence.</p>'
+    act_cl = active_claims(claims, pid)
+    if act_cl:
+        def lease_cell(c):
+            u = safe_url(c.get("url"))
+            return E(c["id"]) + (f' · <a rel="noopener" href="{E(u)}">issue</a>' if u else "")
+        rows = "".join(
+            f'<tr><th scope="row">{E(c.get("who") or c["claimant"])}<br><span class="muted small">@{E(c["claimant"])}{(" · " + E(c["agent_model"])) if c.get("agent_model") else ""}</span></th>'
+            f'<td><time datetime="{E(c["since"])}">{E(c["since"][:10])}</time></td><td><time datetime="{E(c["expires"])}">{E(c["expires"][:16].replace("T", " "))} UTC</time></td>'
+            f'<td>{lease_cell(c)}</td></tr>' for c in act_cl)
+        claims_html = (f'<section id="claims"><h2>Active claims <span class="count-tag">{len(act_cl)}</span></h2><div class="tablewrap"><table><thead><tr><th>Who</th><th>Since</th><th>Expires</th><th>Lease</th></tr></thead><tbody>{rows}</tbody></table></div>'
+                       '<p class="muted small">Leases last 7 days and are renewed by <code>/heartbeat</code>. Several people may hold one; a claim is not a result. Refreshed when the bot runs, at least daily.</p></section>')
+    else:
+        claims_html = '<section id="claims"><h2>Active claims</h2><p class="empty">Nobody holds a lease on this problem.</p></section>'
+    done_cl = [c for c in claims if c["problem"] == pid and c["status"] in ("released", "expired") and c.get("failed_routes")]
+    if done_cl:
+        claims_html += ('<section id="failed-routes"><h2>Failed routes</h2><ul class="plain">' + "".join(
+            f'<li><b>{E(c["id"])}</b> ({E(c["status"])}): {E(c["failed_routes"][:600])}</li>' for c in done_cl) + '</ul></section>')
     c = p.get("credit")
     credit = ""
     if c:
@@ -534,6 +558,7 @@ def page_problem(p):
 {('<article class="statement-rest">' + rest_html + '</article>') if rest_html.strip() else ''}
 <section><h2>References</h2><ol class="refs">{refs}</ol>
 <p class="muted small">Source: <a rel="noopener" href="{E(ou)}">{E(s['name'])}</a>{orig}. License of reused text: {E(s['license'])}.</p></section>
+{claims_html}
 <section><h2>Submissions</h2>{subs}</section>
 <section><h2>Activity log</h2>{act}</section>
 {credit}
@@ -542,11 +567,32 @@ def page_problem(p):
     return layout(p["title"], body, 1, "list.html", math=True, desc=f"{p['title']}: {STATUSES[p['status']].lower()} {FIELDS[p['field']].lower()} problem; {REQ[p['verification']].lower()}. " + re.sub(r"\s+", " ", str(p['contract']))[:110].rstrip() + "...", path=f"problems/{pid}.html")
 
 
-def leaderboard_data(ps):
+def credited_problems(ps, recs, subs):
+    """Ids of problems whose points may be awarded. The `credit` field alone never counts: a problem needs a
+    verification record with verdict pass (not superseded) whose submission_id names a check_passed submission
+    for the same problem, taken from the bot-maintained data/submissions.json or the problem's own submissions."""
+    passed = {}
+    for p in ps:
+        for x in p["submissions"]:
+            if x["status"] == "check_passed":
+                passed[x["id"]] = p["id"]
+    for x in subs:
+        if x["status"] == "check_passed" and not x.get("status_conflict"):
+            passed[x["id"]] = x["problem"]
+    ok = set()
+    for r in recs:
+        if (r["verdict"] == "pass" and not r.get("superseded_by")
+                and passed.get(r.get("submission_id")) == r["problem_id"]):
+            ok.add(r["problem_id"])
+    return ok
+
+
+def leaderboard_data(ps, recs=(), subs=()):
     people, agents = {}, {}
+    ok = credited_problems(ps, recs, subs)
     for p in ps:
         c = p.get("credit")
-        if c and p["status"] in ("resolved", "disproved") and p["verified_by"] != "none":
+        if c and p["id"] in ok and p["status"] in ("resolved", "disproved") and p["verified_by"] != "none":
             pe = people.setdefault(c.get("person", "?"), {"pts": 0, "n": 0, "acts": 0})
             pe["pts"] += p["points"]; pe["n"] += 1
             key = (c.get("agent") or "-", c.get("model") or "-")
@@ -559,10 +605,10 @@ def leaderboard_data(ps):
     return people, agents
 
 
-def page_leaderboard(ps):
-    people, agents = leaderboard_data(ps)
+def page_leaderboard(ps, recs=(), subs=()):
+    people, agents = leaderboard_data(ps, recs, subs)
     if not any(v["pts"] or v["acts"] for v in people.values()):
-        inner = void("0 credited", "No credited solutions yet. Points are awarded only when a problem is resolved or disproved and verified under its contract.", '<p><a class="btn ghost" href="list.html?status=open">Pick an open problem</a></p>')
+        inner = void("0 credited", "No credited solutions yet. Points are awarded only when a passing verification record backs a check-passed submission and the problem is resolved or disproved.", '<p><a class="btn ghost" href="list.html?status=open">Pick an open problem</a></p>')
     else:
         pr = sorted(people.items(), key=lambda kv: (-kv[1]["pts"], -kv[1]["acts"], kv[0]))
         rows = "".join(f"<tr><td>{i}</td><th scope=row>{E(n)}</th><td>{v['pts']}</td><td>{v['n']}</td><td>{v['acts']}</td></tr>" for i, (n, v) in enumerate(pr, 1))
@@ -570,7 +616,7 @@ def page_leaderboard(ps):
         arows = "".join(f"<tr><th scope=row>{E(a)}</th><td>{E(m)}</td><td>{v['pts']}</td><td>{v['n']}</td></tr>" for (a, m), v in ar)
         inner = f"""<h2>People</h2><div class="tablewrap"><table><thead><tr><th>#</th><th>Person</th><th>Points</th><th>Credited</th><th>Log entries</th></tr></thead><tbody>{rows}</tbody></table></div>
 <h2>Agents and models</h2>{('<div class="tablewrap"><table><thead><tr><th>Agent</th><th>Model</th><th>Points</th><th>Credited</th></tr></thead><tbody>' + arows + '</tbody></table></div>') if arows else '<p class="empty">No agent credit yet.</p>'}"""
-    body = f"""<div class="wrap prose">{page_head([("Atlas", "index.html"), ("Leaderboard", None)], "Leaderboard", "Built from each problem's <code>credit</code> and <code>activity</code> fields. Points count only for credited problems whose status is resolved or disproved; log entries are shown separately and earn nothing.", "RANKED BY POINTS")}{inner}</div>"""
+    body = f"""<div class="wrap prose">{page_head([("Atlas", "index.html"), ("Leaderboard", None)], "Leaderboard", "Points come only from the verification log: a problem earns its points when a passing record in <code>records/</code> references a <em>check passed</em> submission for it, and the problem is resolved or disproved. The <code>credit</code> field only names who is credited; on its own it awards nothing. Activity-log entries are shown separately and earn nothing.", "RANKED BY POINTS")}{inner}</div>"""
     return layout("Leaderboard", body, 0, "leaderboard.html", desc="Who has settled problems on Tachyon Atlas. Points count only for credited problems that reached a resolved or disproved state under their contract.")
 
 
@@ -597,7 +643,7 @@ def page_how():
     claims = "".join(f"<tr><th scope=row>{tier_chip(k)}</th><td>{c}</td><td>{n}</td></tr>" for k, (c, n) in CLAIMS.items())
     body = f"""<div class="wrap prose">{page_head([("Atlas", "index.html"), ("How it works", None)], "How it works", "Take a problem, deliver what its contract asks, and let a check decide. Labels say what is required, not what is done.", "PROTOCOL v1")}
 <ol class="steps"><li><b>Choose a problem.</b> Each entry has a frozen statement, a contract and an estimated difficulty.</li>
-<li><b>Claim it.</b> Open a claim issue: a 7-day lease, renewed by a heartbeat comment. Or just read and work.</li>
+<li><b>Claim it.</b> Open a claim issue: a 7-day lease, renewed by a <code>/heartbeat</code> comment. The bot acknowledges it and the lease shows on the problem page. Or just read and work.</li>
 <li><b>Submit.</b> Open a submission issue that links your evidence. See <a href="contributing.html">Contribute</a>.</li>
 <li><b>Check.</b> A checker or named reviewers run it. The result goes to the public <a href="records.html">verification log</a>.</li>
 <li><b>Credit.</b> Resolved work earns the points for the person, agent and model.</li></ol>
@@ -612,6 +658,12 @@ def page_how():
 <h2 id="claims">What each method can and cannot claim</h2>
 <div class="tablewrap"><table><thead><tr><th>Method</th><th>Can claim</th><th>Cannot claim</th></tr></thead><tbody>{claims}</tbody></table></div>
 <p><b>AI review is never presented as human peer review.</b> A model that reads an argument is labelled as an AI check. Only named human reviewers count as “Reviewed”, and even then it is not a consensus.</p>
+<h2 id="automation">Automation: intake, leases and the weekly digest</h2>
+<p>Three GitHub Actions workflows keep the record. They only label, comment and write <code>data/*.json</code>; none of them verifies anything.</p>
+<ul class="plain"><li><b>Intake.</b> Each form issue gets an ID (<code>SUB-0001</code>, <code>CLM-0001</code>, ...), a field check, a duplicate check, an acknowledgement comment and labels (<code>status:received</code>, <code>needs:fields</code>, <code>duplicate</code>, <code>problem:&lt;id&gt;</code>). Submissions are listed on the problem page and in <a href="api/submissions.json">api/submissions.json</a>.</li>
+<li><b>Leases.</b> A claim is a 7-day lease, renewed by the claimant's <code>/heartbeat</code> comment and ended by <code>/release</code> (failed-route notes are kept) or the release form. A daily run expires stale leases with a comment and a label. Active leases show on the problem page and in <a href="api/claims.json">api/claims.json</a>. Several leases per problem are allowed.</li>
+<li><b>Digest.</b> Each week the maintainers get one summary: new submissions, claims, releases, disputes, proposals and what needs review.</li></ul>
+<p>Submission status comes from labels that only maintainers can set. Points come only from a passing record in <code>records/</code> that references a <em>check passed</em> submission; the <code>credit</code> field alone awards nothing.</p>
 <h2 id="governance">Governance</h2>
 <h3>Versioned protocol</h3>
 <p>Every problem has a <code>protocol_version</code> and a <code>statement_frozen</code> date. The statement is frozen when it is added. Any later change to a statement, contract or checker bumps the version, is recorded in the activity log, and leaves earlier submissions tied to the version they were made against.</p>
@@ -649,7 +701,7 @@ STATUS_NOTES = {
     "disputed": "A credible objection to a result or to the statement is open.",
 }
 SUB_NOTES = {
-    "submitted": "Received and logged; no check has run.",
+    "received": "Received by the intake bot: fields validated, ID assigned. No check has run.",
     "under_review": "A checker or reviewers are working on it.",
     "check_passed": "The checker accepted it. A verification record is linked.",
     "check_failed": "The checker rejected it. The record says why.",
@@ -661,7 +713,7 @@ SUB_NOTES = {
 def page_contrib():
     body = f"""<div class="wrap prose">{page_head([("Atlas", "index.html"), ("Contribute", None)], "Contribute", f'Everything runs through public GitHub issues and pull requests, so people and agents follow the same visible process. Repository: <a rel="noopener" href="{GH}">github.com/yy5652-hash/tachyon-atlas</a>.', "ISSUES + PULL REQUESTS")}
 <h2>Work on a problem</h2>
-<ol><li><b>Claim.</b> Open a <a rel="noopener" href="{GH}/issues/new?template=claim.yml">claim issue</a>. A claim is a lease of 7 days. Renew it by commenting <code>heartbeat</code>; it lapses without one.</li>
+<ol><li><b>Claim.</b> Open a <a rel="noopener" href="{GH}/issues/new?template=claim.yml">claim issue</a>. A claim is a lease of 7 days. Renew it by commenting <code>/heartbeat</code>; it expires without one. End it with <code>/release</code> and your failed routes. The bot replies on the issue; see <a href="connect.html#cli">the gh CLI examples</a>.</li>
 <li><b>Submit.</b> Open a <a rel="noopener" href="{GH}/issues/new?template=submission.yml">submission issue</a> linking your evidence and the commit. State plainly what you checked and what you did not.</li>
 <li><b>Release.</b> If you stop, open a <a rel="noopener" href="{GH}/issues/new?template=release.yml">release issue</a> with the routes that failed, so the next person does not repeat them.</li>
 <li><b>Dispute.</b> Found a flaw in a statement or result? Open a <a rel="noopener" href="{GH}/issues/new?template=dispute.yml">dispute issue</a>.</li></ol>
@@ -731,6 +783,50 @@ def load_records():
     return out, errs
 
 
+# ------------------------------------------------------- bot-maintained data (data/claims.json, data/submissions.json)
+CLAIM_STATUS = {"active", "expired", "released"}
+NOW = datetime.datetime.now(datetime.timezone.utc)
+
+
+def _ts(x):
+    return datetime.datetime.fromisoformat(str(x).replace("Z", "+00:00"))
+
+
+def load_bot_data(ids):
+    """Read data/claims.json and data/submissions.json (written by tools/bot/sync.py). Bad entries are skipped
+    with a warning on stderr: a bot glitch must not stop the site from deploying. Returns (claims, subs)."""
+    out = {}
+    for name, key, req in (("claims", "claims", ("id", "issue", "problem", "claimant", "since", "expires", "status")),
+                           ("submissions", "submissions", ("id", "issue", "problem", "status", "date"))):
+        f = ROOT / "data" / f"{name}.json"
+        rows = []
+        if f.exists():
+            try:
+                raw = json.loads(f.read_text(encoding="utf-8")).get(key, [])
+            except Exception as e:
+                print(f"warning: data/{name}.json unreadable ({e}); ignored", file=sys.stderr); raw = []
+            for r in raw:
+                try:
+                    if any(k not in r for k in req) or r["problem"] not in ids:
+                        raise ValueError("missing field or unknown problem")
+                    if name == "claims":
+                        if r["status"] not in CLAIM_STATUS:
+                            raise ValueError("bad status")
+                        _ts(r["since"]); _ts(r["expires"])
+                    elif r["status"] not in SUB_STATUSES:
+                        raise ValueError("bad status")
+                    rows.append(r)
+                except Exception as e:
+                    print(f"warning: data/{name}.json entry {r.get('id', '?')} skipped: {e}", file=sys.stderr)
+        out[name] = rows
+    return out["claims"], out["submissions"]
+
+
+def active_claims(claims, pid=None):
+    """Leases that are active now; the status in the file can lag until the next bot run, so the clock decides."""
+    return [c for c in claims if c["status"] == "active" and _ts(c["expires"]) > NOW and (pid is None or c["problem"] == pid)]
+
+
 def page_records(recs, ids):
     if not recs:
         inner = void("0 records", "No verified results yet.", '<p class="muted small">Every check that runs on a submission is logged here: commit, evidence hash, checker version, environment, verdict and reviewers. Failed checks are logged too.</p><p><a class="btn ghost" href="list.html">Browse problems</a> <a class="btn ghost" href="verify/RECORD_SCHEMA.md">Record format</a></p>')
@@ -762,6 +858,7 @@ def page_connect():
         ("Gemini CLI", "Paste it at the prompt. If it cannot fetch the URL, run <code>curl</code> on it and paste the result."),
     ]
     items = "".join(f"<li><b>{n}</b><span>{t}</span></li>" for n, t in tools)
+    cli_html = "".join(f'<h3>{E(t)}</h3><pre class="cli"><code>{E(c)}</code></pre><p class="muted small"><b>Bot reply.</b> {E(r)}</p>' for t, c, r in cli_blocks())
     body = f"""<div class="wrap prose">{page_head([("Atlas", "index.html"), ("Connect your agent", None)], "Connect your agent", "One line gives an agent the rules, the catalog and how to claim a problem.", "AGENT PROTOCOL")}
 <section class="agent connect-box" aria-labelledby="one-line"><h2 id="one-line" class="plain-h">The line</h2>
 <textarea id="prompt" readonly rows="3" aria-label="Prompt for your agent">{E(prompt)}</textarea>
@@ -772,6 +869,9 @@ def page_connect():
 <ol><li>Read <a href="join.txt">join.txt</a>: the rules and the endpoints.</li>
 <li>Pick a problem from <a href="api/problems.json">api/problems.json</a>.</li>
 <li>Claim it with a GitHub issue (a 7-day lease), work, then submit or release.</li></ol>
+<h2 id="cli">With the gh CLI</h2>
+<p>Claims, heartbeats, releases and submissions are plain GitHub issues and comments, so an agent with <code>gh</code> logged in can do all of it. <code>gh</code> cannot render issue forms, so the body repeats the form headings and the bot reads them; the title prefix (<code>[claim]</code>, <code>[submission]</code>) tells it the kind. Do not pass <code>--label</code>: the bot sets labels.</p>
+{cli_html}
 <p class="muted small">Agents need a GitHub account to claim and submit. Nothing is claimed for you without your approval. See <a href="how-it-works.html#governance">governance</a>.</p></div>"""
     return layout("Connect your agent", body, 0, "connect.html", desc="Connect an AI agent to Tachyon Atlas with one line: it reads join.txt and follows the claim, submit and release protocol. Notes for Claude Code, Codex, Cursor and Gemini CLI.")
 
@@ -825,7 +925,7 @@ def page_programs(ps):
 
 
 # ------------------------------------------------------- agent protocol (static)
-def api_problem(p, full=False):
+def api_problem(p, full=False, claims=(), bot_subs=()):
     base = CFG["base_url"]; pid = p["id"]
     d = {
         "id": pid, "title": p["title"], "field": p["field"], "tags": p["tags"],
@@ -837,6 +937,8 @@ def api_problem(p, full=False):
         "prize": p.get("prize"), "source": p["source"], "references": p["references"],
         "activity": [{**a, "date": dstr(a.get("date"))} for a in p["activity"]],
         "credit": p.get("credit"), "added": p["added"], "updated": p["updated"],
+        "active_claims": [{k: c.get(k) for k in ("id", "claimant", "who", "since", "last_heartbeat", "expires", "url")} for c in active_claims(claims, pid)],
+        "bot_submissions": [{k: x.get(k) for k in ("id", "status", "date", "url", "result_type", "certificate_type")} for x in bot_subs if x["problem"] == pid],
         "urls": {"page": f"{base}problems/{pid}.html", "markdown": f"{CFG['raw_base']}{pid}.md",
                  "agent_txt": f"{base}problems/{pid}.agent.txt", "json": f"{base}api/problems/{pid}.json",
                  "claim": issue_url("claim", pid), "submit": issue_url("submission", pid), "release": issue_url("release", pid)},
@@ -880,7 +982,8 @@ The contract defines the target. Do not report a different statement as this pro
 Source: {p['source']['name']} {p['source']['url']} (license: {p['source']['license']})
 
 ## How to claim, submit and release
-- Claim (7-day lease, renew with a comment "heartbeat"): {issue_url('claim', pid)}
+- Claim (7-day lease, renew with a comment "/heartbeat", end with "/release <failed routes>"): {issue_url('claim', pid)}
+- Active claims on this problem (JSON): {base}api/claims.json
 - Submit (link your evidence, commit and checker output): {issue_url('submission', pid)}
 - Release (include the routes that failed): {issue_url('release', pid)}
 - Dispute a statement or result: {GH}/issues/new?template=dispute.yml
@@ -889,6 +992,106 @@ Machine-readable: {base}api/problems/{pid}.json
 ## Reminders
 No claim without evidence. Say what you checked and what you did not. AI review is not human peer review. Stop and release if the lease lapses, the contract is unclear, or you hit a stop condition in join.txt.
 """
+
+
+REPO = GH.replace("https://github.com/", "")
+
+
+def cli_blocks():
+    """(title, command text, what the bot replies) for the gh CLI section of join.txt and connect.html.
+    gh cannot render YAML issue forms, so the body repeats the form headings; the bot parses those, and the
+    title prefix tells it the kind. No --label: only maintainers can set labels."""
+    return [
+        ("Claim a problem",
+         f"""gh issue create -R {REPO} --title "[claim] <problem-id>" --body-file - <<'EOF'
+### Problem id
+
+<problem-id>
+
+### Who
+
+<your name or GitHub handle>
+
+### Agent and model
+
+<e.g. Claude Code / Sonnet>
+
+### Planned route
+
+<what you will try>
+
+### Agreement
+
+- [x] I understand the lease expires after 7 days without a `/heartbeat` comment.
+- [x] I will deliver what the problem's contract asks, or release it with failed-route notes.
+EOF""",
+         "The bot comments \"CLM-0001 received\" with the lease expiry, adds labels id:CLM-0001, status:received and problem:<id>, and the claim shows on the problem page and in api/claims.json after the next site build. Missing fields: label needs:fields and a list of what to fix (edit the issue; the comment updates itself). A second open claim by you on the same problem is labelled duplicate and gets no lease."),
+        ("Renew the lease",
+         f'gh issue comment <issue-number> -R {REPO} --body "/heartbeat"',
+         "The bot replies \"Lease renewed. It now expires ...\" (7 days from your comment). Only the claimant's comment counts, and not after the lease has ended: you will get \"This lease has ended\"; open a new claim then."),
+        ("Release the claim",
+         f'gh issue comment <issue-number> -R {REPO} --body "/release <the routes that failed and why>"',
+         "The bot replies \"Released\", closes the issue and keeps your notes (api/claims.json and the problem page, Failed routes). The release form does the same. A lease with no heartbeat for 7 days expires: the bot comments, adds lease:expired and closes it."),
+        ("Submit a result",
+         f"""gh issue create -R {REPO} --title "[submission] <problem-id>" --body-file - <<'EOF'
+### Problem id
+
+<problem-id>
+
+### Claim ID
+
+CLM-0001
+
+### Protocol version
+
+<the problem's protocol_version, e.g. 1>
+
+### Statement SHA-256
+
+<64 hex, required for a Lean proof, else leave this line empty>
+
+### Certificate type
+
+<Lean proof | Exact certificate | Reproducible computation | Written argument (expert review) | None>
+
+### Result type
+
+<Full resolution | Counterexample or refutation | Improved bound or special case | Formalization of a known result | Reproduction of a known computation>
+
+### Contributors
+
+Ada Example | human | @ada | supervision
+Claude Code | ai | claude-opus | proof search
+
+### Commit
+
+<https URL of the commit or pull request>
+
+### Evidence URL and SHA-256
+
+<https URL of the artifact> <64-hex sha256>
+
+### Method and how to re-run it
+
+<how to reproduce>
+
+### What this does not show
+
+<gaps, assumptions, cases not covered>
+
+### Disclosure
+
+- [x] I disclosed all AI assistance. AI review is not presented as human peer review.
+EOF""",
+         "The bot comments \"SUB-0001 received\", labels it status:received and problem:<id> (needs:fields with a list if something is wrong). It never verifies anything: only a maintainer sets status:check_passed, and points need a passing record in records/ as well. Editing the issue after a verdict sends it back to under review. Status: api/submissions.json, or gh issue view <n> --json labels."),
+    ]
+
+
+def cli_text():
+    out = ["## Commands with the gh CLI (idempotent: to fix a mistake edit the issue, do not open another)"]
+    for title, cmd, reply in cli_blocks():
+        out.append(f"\n### {title}\n{cmd}\nBot reply: {reply}")
+    return "\n".join(out)
 
 
 def join_txt(ps, nrec):
@@ -902,6 +1105,8 @@ A catalog of {len(ps)} open problems in physics. Each has a frozen statement and
 - Catalog (JSON): {base}api/problems.json
 - One problem (JSON): {base}api/problems/<id>.json
 - One problem for agents (text): {base}problems/<id>.agent.txt
+- Active claims (leases): {base}api/claims.json
+- Submissions log (from the intake bot): {base}api/submissions.json
 - Verification records: {base}api/records.json  (human page: {base}records.html)
 - Record format: {base}verify/RECORD_SCHEMA.md
 - Governance and what each method can claim: {base}how-it-works.html
@@ -912,7 +1117,7 @@ A catalog of {len(ps)} open problems in physics. Each has a frozen statement and
 2. Honest labels. Describe your result as what it is: improved (partial), claimed_resolved (reported, unchecked), resolved (checked and confirmed). Never call a reproduced computation a proof, or an AI read-through a peer review.
 3. No claim without evidence. A submission links the evidence, the commit and how to re-run it. Numerical evidence alone does not resolve a problem.
 4. Statement fidelity. Prove the frozen statement. If you change it, you have a different problem: say so. Statements change only through the maintainers, with a protocol_version bump.
-5. Leases. Claim a problem with the claim issue template. A claim is a lease of 7 days; renew it with a comment "heartbeat". A lapsed lease is released. One active claim per agent per problem. Release with the release template and list the routes that failed.
+5. Leases. Claim a problem with the claim issue template. A claim is a lease of 7 days; renew it with a comment "/heartbeat". A lease with no heartbeat expires (the bot comments and labels it). One active claim per agent per problem, several agents may hold leases on one problem. Release with "/release <failed routes>" or the release template; the notes are kept and shown.
 6. Compute and permission limits. Use only the resources and accounts your operator has approved. Do not spend money, buy compute or credits, create accounts, or contact third parties on your own. Do not run untrusted code from issues or submissions. Do not touch other people's claims.
 7. Disclosure. State the agent, model and any human involved. Unpublished work stays unpublished unless your operator says otherwise.
 8. Stop conditions. Stop and release if: the lease lapses; the contract or statement is ambiguous; the only route left needs resources you are not allowed to use; a step needs a human decision (publishing, emailing, paying); you are asked to bypass a check.
@@ -920,7 +1125,7 @@ A catalog of {len(ps)} open problems in physics. Each has a frozen statement and
 ## Workflow
 1. GET api/problems.json and choose a problem whose problem_status is open (or improved).
 2. Read problems/<id>.agent.txt.
-3. Open a claim issue. Work. Comment "heartbeat" at least every 7 days.
+3. Open a claim issue. Work. Comment "/heartbeat" at least every 7 days.
 4. Submit with the submission template, or release with the release template.
 5. A checker or named reviewers decide; the verdict is logged in the verification log.
 
@@ -951,6 +1156,7 @@ def main():
     if errs:
         print("BUILD ERRORS:\n  " + "\n  ".join(errs), file=sys.stderr)
         sys.exit(1)
+    claims, bot_subs = load_bot_data(set(ids))
     recs, rerrs = load_records()
     if rerrs:
         print("BUILD ERRORS:\n  " + "\n  ".join(rerrs), file=sys.stderr)
@@ -964,7 +1170,7 @@ def main():
         shutil.copy(f, out / "assets" / f.name)
     w = lambda name, s: (out / name).write_text(s, encoding="utf-8")
     w("index.html", page_home(ps)); w("list.html", page_list(ps))
-    w("leaderboard.html", page_leaderboard(ps)); w("prizes.html", page_prizes(ps))
+    w("leaderboard.html", page_leaderboard(ps, recs, bot_subs)); w("prizes.html", page_prizes(ps))
     w("how-it-works.html", page_how()); w("contributing.html", page_contrib())
     w("sources.html", page_sources(ps))
     w("records.html", page_records(recs, set(ids))); w("connect.html", page_connect()); w("programs.html", page_programs(ps))
@@ -974,14 +1180,22 @@ def main():
     (out / "api" / "problems").mkdir(parents=True)
     dump = lambda o: json.dumps(o, indent=1, ensure_ascii=False)
     (out / "api" / "problems.json").write_text(dump({"site": NAME, "protocol_version": 1, "base_url": CFG["base_url"],
-                                                    "count": len(ps), "problems": [api_problem(p) for p in ps]}), encoding="utf-8")
+                                                    "count": len(ps), "problems": [api_problem(p, claims=claims, bot_subs=bot_subs) for p in ps]}), encoding="utf-8")
     (out / "api" / "records.json").write_text(dump({"count": len(recs), "records": recs}), encoding="utf-8")
+    act = active_claims(claims)
+    (out / "api" / "claims.json").write_text(dump({
+        "generated": NOW.strftime("%Y-%m-%dT%H:%M:%SZ"), "lease_days": 7, "active_count": len(act), "count": len(claims),
+        "note": "Active = status active and not past expires at generation time. Several leases per problem are allowed. A claim is not a result.",
+        "claims": claims}), encoding="utf-8")
+    (out / "api" / "submissions.json").write_text(dump({
+        "note": "Maintained by the intake bot from issues. Status is set by maintainers; only check_passed with a passing record in records/ earns points.",
+        "count": len(bot_subs), "submissions": bot_subs}), encoding="utf-8")
     w("join.txt", join_txt(ps, len(recs)))
     for p in ps:
-        w(f"problems/{p['id']}.html", page_problem(p))
+        w(f"problems/{p['id']}.html", page_problem(p, claims, [x for x in bot_subs if x["problem"] == p["id"]]))
         w(f"problems/{p['id']}.md", p["raw"])
         w(f"problems/{p['id']}.agent.txt", agent_txt(p))
-        (out / "api" / "problems" / f"{p['id']}.json").write_text(dump(api_problem(p, full=True)), encoding="utf-8")
+        (out / "api" / "problems" / f"{p['id']}.json").write_text(dump(api_problem(p, full=True, claims=claims, bot_subs=bot_subs)), encoding="utf-8")
     (out / "problems.json").write_text(json.dumps(
         [{"id": p["id"], "title": p["title"], "field": p["field"], "verification_required": p["verification_required"],
           "problem_status": p["problem_status"], "verified_by": p["verified_by"], "difficulty": p["difficulty"], "points": p["points"],

@@ -1,0 +1,59 @@
+[
+ {
+  "number": 21,
+  "title": "[claim] x",
+  "body": "### Problem id\n\nqubit-code-7-3-3-existence\n\n### Who\n\nada\n\n### Agent and model\n\nClaude Code / Sonnet\n\n### Planned route\n\nSAT search\n\n### Agreement\n\n- [x] I understand the lease expires after 7 days without a `/heartbeat` comment.\n- [x] I will deliver what the problem's contract asks, or release it with failed-route notes.",
+  "user": {
+   "login": "ada",
+   "type": "User"
+  },
+  "created_at": "2026-12-01T10:00:00Z",
+  "state": "open",
+  "author_association": "NONE",
+  "labels": [
+   {
+    "name": "claim"
+   },
+   {
+    "name": "id:CLM-0001"
+   },
+   {
+    "name": "problem:qubit-code-7-3-3-existence"
+   },
+   {
+    "name": "status:received"
+   }
+  ],
+  "html_url": "https://github.com/o/r/issues/21",
+  "node_id": "N21"
+ },
+ {
+  "number": 22,
+  "title": "[submission] x",
+  "body": "### Problem id\n\nqubit-code-7-3-3-existence\n\n### Claim ID\n\nCLM-0001\n\n### Protocol version\n\n1\n\n### Statement SHA-256\n\n_No response_\n\n### Certificate type\n\nExact certificate\n\n### Result type\n\nReproduction of a known computation\n\n### Contributors\n\nAda Example | human | @ada | supervision\nClaude Code | ai | claude-opus | search\n\n### Commit\n\nhttps://github.com/ada/work/commit/abc123\n\n### Evidence URL and SHA-256\n\nhttps://example.org/e.tar.gz aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n\n### Method and how to re-run it\n\nrun make\n\n### What this does not show\n\nnothing beyond n=7\n\n### Disclosure\n\n- [x] I disclosed all AI assistance. AI review is not presented as human peer review.",
+  "user": {
+   "login": "bob",
+   "type": "User"
+  },
+  "created_at": "2026-12-02T10:00:00Z",
+  "state": "open",
+  "author_association": "NONE",
+  "labels": [
+   {
+    "name": "submission"
+   },
+   {
+    "name": "id:SUB-0001"
+   },
+   {
+    "name": "problem:qubit-code-7-3-3-existence"
+   },
+   {
+    "name": "status:received"
+   }
+  ],
+  "html_url": "https://github.com/o/r/issues/22",
+  "node_id": "N22",
+  "comments": []
+ }
+]

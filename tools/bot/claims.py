@@ -1,0 +1,224 @@
+#!/usr/bin/env python3
+"""Claim leases. A claim issue opens a 7-day lease; the claimant renews it with a `/heartbeat` comment and ends it
+with `/release` (notes after the command are kept) or a release form. A daily run expires stale leases.
+Several leases per problem are allowed; they are only displayed.
+
+Lease state is DERIVED from the issue and its comments (see lease_state), so a dropped or reordered event can
+never corrupt it. Run:
+  claims.py --event "$GITHUB_EVENT_PATH"   (issue_comment / issues events)
+  claims.py --schedule                     (daily expiry)
+  add --dry-run [--issues fixtures.json] to use fixtures and print actions instead of calling the API."""
+import argparse
+import datetime as dt
+import json
+import re
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import common as C  # noqa: E402
+from intake import SPEC, validate  # noqa: E402  (same form parser as the intake bot)
+
+LEASE = dt.timedelta(days=C.LEASE_DAYS)
+HB_RE = re.compile(r"\A\s*/?heartbeat\s*\Z", re.I)
+REL_RE = re.compile(r"\A\s*/release\b(.*)\Z", re.I | re.S)
+
+
+def command(body):
+    """('heartbeat', note) / ('release', notes) / (None, '') for a claimant comment. Only a comment that STARTS
+    with the command counts (a quote or mention further down does not)."""
+    text = (body or "").strip()
+    first, _, rest = text.partition("\n")
+    if HB_RE.match(first):
+        return "heartbeat", rest.strip()
+    m = REL_RE.match(text)
+    if m:
+        return "release", m.group(1).strip()
+    return None, ""
+
+
+def lease_state(issue, comments, release_forms, now):
+    """Pure function. `release_forms`: list of {author, created_at, failed_routes, reason} for release issues
+    that reference this claim. Returns the public lease record (without problem/ID metadata)."""
+    claimant = issue["user"]["login"]
+    start = C.parse_ts(issue["created_at"])
+    exp = start + LEASE
+    last_hb, lapsed_at = start, None
+    released_at = reason = notes = None
+    events = []
+    for c in comments:
+        if c["user"]["login"] != claimant:
+            continue
+        cmd, text = command(c["body"])
+        if cmd:
+            events.append((C.parse_ts(c["created_at"]), cmd, text, "comment"))
+    for r in release_forms:
+        if r["author"] == claimant:
+            events.append((C.parse_ts(r["created_at"]), "release", r["failed_routes"], "form:" + r.get("reason", "")))
+    for t, cmd, text, src in sorted(events, key=lambda e: e[0]):
+        if released_at or lapsed_at:
+            break
+        if cmd == "heartbeat":
+            if t <= exp:
+                last_hb, exp = t, t + LEASE
+            else:
+                lapsed_at = exp
+        else:  # release
+            if t <= exp:
+                released_at, notes = t, text
+                reason = src[5:] if src.startswith("form:") and len(src) > 5 else "released by claimant"
+            else:
+                lapsed_at = exp
+    if not released_at and issue.get("state") == "closed" and issue.get("closed_at"):
+        closed = C.parse_ts(issue["closed_at"])
+        if closed < exp and "lease:expired" not in C.labels_of(issue):
+            released_at, reason, notes = closed, "issue closed by claimant", ""
+    if released_at:
+        status = "released"
+    elif now >= exp:
+        status = "expired"
+    else:
+        status = "active"
+    out = {"claimant": claimant, "since": C.iso(start), "last_heartbeat": C.iso(last_hb), "expires": C.iso(exp), "status": status}
+    if released_at:
+        out.update({"released_at": C.iso(released_at), "release_reason": reason or "", "failed_routes": (notes or "")[:4000]})
+    return out
+
+
+def release_forms_for(gh, claims_by_num, claims_by_id):
+    """Release issues (valid ones) grouped by the claim issue number they reference."""
+    out = {}
+    for r in gh.list_issues(label="release"):
+        f = C.parse_form(r.get("body"), [x[1] for x in SPEC["release"]])
+        _, _, p = validate("release", f, {f.get("Problem id", "").strip(): 1})
+        ref = p.get("claim_ref")
+        if not ref:
+            continue
+        num = ref[1] if ref[0] == "number" else claims_by_id.get(ref[1])
+        if num in claims_by_num:
+            out.setdefault(num, []).append({"author": r["user"]["login"], "created_at": r["created_at"],
+                                            "failed_routes": f.get("Failed routes", ""), "reason": f.get("Reason", ""),
+                                            "number": r["number"]})
+    return out
+
+
+def all_leases(gh, now):
+    """Every claim issue (not duplicates/unlabelled-invalid) -> list of public claim records."""
+    cl = [i for i in gh.list_issues(label="claim") if "duplicate" not in C.labels_of(i) and "needs:fields" not in C.labels_of(i)]
+    by_num = {i["number"]: i for i in cl}
+    by_id = {C.issue_id(i): i["number"] for i in cl if C.issue_id(i)}
+    rels = release_forms_for(gh, by_num, by_id)
+    out = []
+    for i in sorted(cl, key=lambda x: x["number"]):
+        f = C.parse_form(i.get("body"), [x[1] for x in SPEC["claim"]])
+        pid = f.get("Problem id", "").strip()
+        comments = gh.list_comments(i["number"])
+        rec = lease_state(i, comments, rels.get(i["number"], []), now)
+        rec.update({"id": C.issue_id(i) or "", "issue": i["number"], "url": i.get("html_url", ""), "problem": pid,
+                    "who": f.get("Who", "").strip()[:80], "agent_model": f.get("Agent and model", "").strip()[:80]})
+        out.append(rec)
+    return out
+
+
+def apply_state(gh, issue, rec):
+    """Make labels match the derived lease state; close ended claims. Idempotent."""
+    n, have = issue["number"], C.labels_of(issue)
+    want = f"lease:{rec['status']}"
+    for l in ("lease:active", "lease:expired", "lease:released"):
+        if l != want and l in have:
+            gh.remove_label(n, l)
+    if want not in have:
+        gh.add_labels(n, [want])
+    return want
+
+
+def handle_comment(event, gh, now):
+    issue, c = event["issue"], event["comment"]
+    if "pull_request" in issue or event.get("action") != "created" or C.issue_kind(issue) != "claim":
+        return "ignored"
+    if c["user"].get("type") == "Bot":
+        return "ignored"
+    cmd, text = command(c["body"])
+    if not cmd:
+        return "ignored"
+    n, claimant = issue["number"], issue["user"]["login"]
+    if c["user"]["login"] != claimant:
+        gh.comment(n, f"@{c['user']['login']} only the claimant (@{claimant}) can `/{cmd}` this claim. "
+                      "Open your own claim if you want to work on this problem too; several leases are allowed.")
+        return "denied"
+    cur = gh.get_issue(n)
+    recs = [r for r in all_leases(gh, now) if r["issue"] == n]
+    rec = recs[0] if recs else None
+    if rec is None:
+        gh.comment(n, "This claim is not valid yet (missing fields or marked duplicate), so it has no lease.")
+        return "no lease"
+    t = C.parse_ts(c["created_at"])
+    if cmd == "heartbeat":
+        if rec["status"] == "active" and C.parse_ts(rec["last_heartbeat"]) >= t - dt.timedelta(seconds=1):
+            gh.comment(n, f"Lease renewed. It now expires **{rec['expires']}**. Comment `/heartbeat` again before then.")
+            return "renewed"
+        gh.comment(n, "This lease has ended, so the heartbeat was not counted. Open a new claim if you are still working on it.")
+        return "ended"
+    if rec["status"] == "released":
+        gh.comment(n, "Released. Your failed-route notes are kept in `data/claims.json` and on the problem page.")
+        gh.close(n, "completed")
+        apply_state(gh, cur, rec)
+        return "released"
+    gh.comment(n, "This lease had already ended; the release was not applied.")
+    return "ended"
+
+
+def run_all(gh, now):
+    """Expire stale leases (comment + label + close), end released ones, label everything consistently."""
+    recs = all_leases(gh, now)
+    done = []
+    for rec in recs:
+        issue = gh.get_issue(rec["issue"])
+        have = C.labels_of(issue)
+        if rec["status"] == "expired" and "lease:expired" not in have:
+            gh.comment(rec["issue"], f"Lease expired {rec['expires']} with no `/heartbeat`. The problem is open to others. "
+                                     "Open a new claim to continue; if you hold failed-route notes, add them to a release form.")
+            done.append((rec["id"], "expired"))
+        if rec["status"] == "released" and "lease:released" not in have:
+            nr = f" Notes kept: {rec['failed_routes'][:300]}" if rec.get("failed_routes") else ""
+            if issue["state"] == "open":
+                gh.comment(rec["issue"], f"Released ({rec.get('release_reason', '')}).{nr}")
+            done.append((rec["id"], "released"))
+        apply_state(gh, issue, rec)
+        if rec["status"] in ("expired", "released") and issue["state"] == "open":
+            gh.close(rec["issue"], "completed" if rec["status"] == "released" else "not_planned")
+    # close release forms that were applied
+    for n, forms in release_forms_for(gh, {r["issue"]: 1 for r in recs}, {r["id"]: r["issue"] for r in recs}).items():
+        for f in forms:
+            iss = gh.get_issue(f["number"])
+            rec = next(r for r in recs if r["issue"] == n)
+            if iss["state"] == "open" and rec["status"] == "released" and rec["claimant"] == f["author"]:
+                gh.comment(f["number"], f"Applied: claim #{n} is released and your notes are kept.")
+                gh.close(f["number"], "completed")
+    return recs, done
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--event")
+    ap.add_argument("--schedule", action="store_true")
+    ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--issues")
+    ap.add_argument("--now", help="ISO time override for dry runs")
+    a = ap.parse_args()
+    gh = C.make_gh(a.dry_run, a.issues)
+    now = C.parse_ts(a.now) if a.now else C.now_utc()
+    if a.event:
+        event = json.loads(Path(a.event).read_text(encoding="utf-8"))
+        if a.dry_run:
+            gh.issues.setdefault(event["issue"]["number"], {**event["issue"], "comments": []})
+            if "comment" in event:
+                gh.issues[event["issue"]["number"]]["comments"].append(event["comment"])
+        if "comment" in event:
+            print(handle_comment(event, gh, now))
+    recs, done = run_all(gh, now)
+    print(json.dumps({"leases": len(recs), "changed": done}))
+
+
+if __name__ == "__main__":
+    main()

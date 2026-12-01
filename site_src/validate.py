@@ -13,7 +13,7 @@ TIERS = {"lean","certified","reproducible","reviewed"}
 STATUSES = {"open","improved","claimed_resolved","resolved","disproved","disputed"}
 NEEDS_NOTE = {"improved","claimed_resolved","disproved","disputed"}
 VERIFIED_BY = {"none","platform","literature"}
-SUB_STATUSES = {"submitted","under_review","check_passed","check_failed","rejected","withdrawn"}
+SUB_STATUSES = {"received","under_review","check_passed","check_failed","rejected","withdrawn"}
 SUB_KEYS = ["id","date","who","agent","model","method","status","record_url"]
 EVENTS = {"took","handed_back","note","claimed","verified"}
 REQUIRED = ["id","title","field","tags","source","verification_required","contract","problem_status","status_note","difficulty","points","prize","references","activity","credit","added","verified_by","submissions","protocol_version","statement_frozen"]
@@ -183,6 +183,29 @@ def validate(path):
         if not re.search(r"https?://", sec[-1]): errs.append("References section has no URL")
     return fm, errs
 
+def check_data(root):
+    """Structural check of the bot-maintained data/*.json (the build skips bad entries; this reports them)."""
+    errs = []
+    ids = {f.stem for f in (root.parent / "problems").glob("*.md")} if root.name == "problems" else None
+    for name, key, req, sts in (("claims", "claims", ("id", "issue", "problem", "claimant", "since", "expires", "status"), {"active", "expired", "released"}),
+                                ("submissions", "submissions", ("id", "issue", "problem", "status", "date"), SUB_STATUSES)):
+        f = root.parent / "data" / f"{name}.json"
+        if not f.exists():
+            continue
+        try:
+            rows = json.loads(f.read_text(encoding="utf-8"))[key]
+        except Exception as e:
+            errs.append(f"data/{name}.json: {e}"); continue
+        seen = set()
+        for r in rows:
+            miss = [k for k in req if k not in r]
+            if miss: errs.append(f"data/{name}.json {r.get('id', '?')}: missing {miss}"); continue
+            if r["status"] not in sts: errs.append(f"data/{name}.json {r['id']}: bad status {r['status']!r}")
+            if ids is not None and r["problem"] not in ids: errs.append(f"data/{name}.json {r['id']}: unknown problem {r['problem']!r}")
+            if r["id"] in seen: errs.append(f"data/{name}.json: duplicate id {r['id']}")
+            seen.add(r["id"])
+    return errs
+
 def main():
     root = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parent.parent / "problems"
     files = sorted(f for f in root.glob("*.md") if not f.name.startswith("_"))
@@ -198,6 +221,8 @@ def main():
             seen[fm["id"]] += 1
     for i, c in seen.items():
         if c > 1: print(f"DUPLICATE id {i}"); bad += 1
+    for e in check_data(root):
+        print("INVALID", e); bad += 1
     print(f"\n{len(files)} files, {len(ok)} valid, {bad} invalid\n")
     def table(title, key):
         c = collections.Counter(fm[key] for fm in ok)

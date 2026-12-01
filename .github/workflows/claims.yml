@@ -1,0 +1,46 @@
+# Claim leases: a claim issue opens a 7-day lease; "/heartbeat" by the claimant renews it; "/release" or the
+# release form ends it (failed-route notes kept); a daily run expires stale leases with a comment and a label.
+# Writes data/claims.json; the site build publishes it as api/claims.json and shows active claims.
+name: claims
+on:
+  issues:
+    types: [opened, closed, reopened]
+  issue_comment:
+    types: [created]
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+  issues: write
+  actions: write
+concurrency:
+  group: atlas-bot
+  cancel-in-progress: false
+jobs:
+  leases:
+    # comments only matter when they look like a command (checked again, strictly, by the script)
+    if: >-
+      github.event_name != 'issue_comment' ||
+      (github.event.issue.pull_request == null &&
+       (startsWith(github.event.comment.body, '/') || startsWith(github.event.comment.body, 'heartbeat')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { ref: main }
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with: { python-version: "3.12" }
+      - name: Handle /heartbeat and /release
+        if: github.event_name == 'issue_comment'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python tools/bot/claims.py --event "$GITHUB_EVENT_PATH"
+      - name: Re-derive leases, expire stale ones, write data
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python tools/bot/sync.py --write
+      - name: Commit data
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: tools/bot/commit_data.sh claims python tools/bot/sync.py --write

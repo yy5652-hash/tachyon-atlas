@@ -1,0 +1,39 @@
+# Intake bot: acknowledges and labels the five issue forms, assigns IDs, detects duplicates, and keeps
+# data/submissions.json and data/claims.json in sync. It never marks anything verified.
+# Safety: trigger is `issues` (the default-branch workflow runs with a write token), so it checks out ONLY the
+# trusted default branch and never runs code from an issue. The issue body is read from the event file by a
+# stdlib script, never interpolated into a shell command.
+name: intake
+on:
+  issues:
+    types: [opened, edited, reopened, labeled, unlabeled, closed]
+permissions:
+  contents: write   # commit data/*.json
+  issues: write     # labels and comments
+  actions: write    # dispatch the site build after a data change
+concurrency:
+  group: atlas-bot            # one bot run at a time; every run re-derives everything, so a skipped run is repaired
+  cancel-in-progress: false
+jobs:
+  intake:
+    if: github.event.issue.pull_request == null
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { ref: main }
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with: { python-version: "3.12" }
+      - name: Intake
+        if: contains(fromJSON('["opened","edited","reopened"]'), github.event.action)
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python tools/bot/intake.py --event "$GITHUB_EVENT_PATH"
+      - name: Sync data
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python tools/bot/sync.py --write
+      - name: Commit data
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: tools/bot/commit_data.sh intake python tools/bot/sync.py --write

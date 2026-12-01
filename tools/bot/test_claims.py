@@ -1,0 +1,147 @@
+import unittest
+
+import claims as L
+import common as C
+import fixtures as F
+
+T = C.parse_ts
+DAY = "2026-12-0{}T10:00:00Z"
+PROBLEMS = {F.PID: 1}
+
+
+def claim(number=1, user="ada", created=DAY.format(1), extra=(), **kw):
+    return F.issue(number, "claim", F.claim_body(), user=user, created=created,
+                   labels=[f"id:CLM-{number:04d}", "status:received", f"problem:{F.PID}", *extra], **kw)
+
+
+class TestLease(unittest.TestCase):
+    def st(self, comments=(), now=DAY.format(3), forms=(), **kw):
+        return L.lease_state(claim(**kw), list(comments), list(forms), T(now))
+
+    def test_opens_seven_days(self):
+        r = self.st()
+        self.assertEqual((r["status"], r["since"], r["expires"]), ("active", "2026-12-01T10:00:00Z", "2026-12-08T10:00:00Z"))
+
+    def test_expires(self):
+        self.assertEqual(self.st(now="2026-12-08T10:00:00Z")["status"], "expired")
+        self.assertEqual(self.st(now="2026-12-08T09:59:59Z")["status"], "active")
+
+    def test_heartbeat_renews_from_comment_time(self):
+        hb = F.comment("ada", "/heartbeat", "2026-12-06T12:00:00Z")
+        r = self.st([hb], now="2026-12-10T00:00:00Z")
+        self.assertEqual((r["status"], r["expires"], r["last_heartbeat"]), ("active", "2026-12-13T12:00:00Z", "2026-12-06T12:00:00Z"))
+
+    def test_bare_heartbeat_word_and_note_accepted(self):
+        for body in ("heartbeat", "/heartbeat\nstill trying n=9"):
+            r = self.st([F.comment("ada", body, "2026-12-06T12:00:00Z")], now="2026-12-10T00:00:00Z")
+            self.assertEqual(r["status"], "active", body)
+
+    def test_heartbeat_by_other_user_or_quoted_is_ignored(self):
+        cs = [F.comment("bob", "/heartbeat", "2026-12-06T12:00:00Z"),
+              F.comment("ada", "I will not say /heartbeat now", "2026-12-06T13:00:00Z"),
+              F.comment("ada", "> /heartbeat", "2026-12-06T14:00:00Z")]
+        self.assertEqual(self.st(cs, now="2026-12-09T00:00:00Z")["status"], "expired")
+
+    def test_late_heartbeat_does_not_revive(self):
+        r = self.st([F.comment("ada", "/heartbeat", "2026-12-09T00:00:00Z")], now="2026-12-09T01:00:00Z")
+        self.assertEqual(r["status"], "expired")
+
+    def test_chain_of_heartbeats(self):
+        cs = [F.comment("ada", "/heartbeat", t) for t in ("2026-12-05T10:00:00Z", "2026-12-09T10:00:00Z", "2026-12-14T10:00:00Z")]
+        r = self.st(cs, now="2026-12-20T00:00:00Z")
+        self.assertEqual((r["status"], r["expires"]), ("active", "2026-12-21T10:00:00Z"))
+
+    def test_release_comment_keeps_notes(self):
+        r = self.st([F.comment("ada", "/release SAT failed at n=9; try ILP", "2026-12-02T10:00:00Z")])
+        self.assertEqual((r["status"], r["failed_routes"]), ("released", "SAT failed at n=9; try ILP"))
+
+    def test_release_form_by_claimant_only(self):
+        form = {"author": "ada", "created_at": "2026-12-03T00:00:00Z", "failed_routes": "route A died", "reason": "Gave up (route failed)"}
+        r = self.st(forms=[form])
+        self.assertEqual((r["status"], r["failed_routes"], r["release_reason"]), ("released", "route A died", "Gave up (route failed)"))
+        r = self.st(forms=[dict(form, author="mallory")])
+        self.assertEqual(r["status"], "active")
+
+    def test_closed_by_claimant_is_release_but_closed_by_bot_is_expiry(self):
+        r = self.st(state="closed", closed_at="2026-12-02T00:00:00Z")
+        self.assertEqual(r["status"], "released")
+        r = self.st(now="2026-12-20T00:00:00Z", state="closed", closed_at="2026-12-20T00:00:00Z",
+                    extra=["lease:expired"])
+        self.assertEqual(r["status"], "expired")
+
+    def test_heartbeat_after_release_ignored(self):
+        cs = [F.comment("ada", "/release", "2026-12-02T10:00:00Z"), F.comment("ada", "/heartbeat", "2026-12-03T10:00:00Z")]
+        self.assertEqual(self.st(cs)["status"], "released")
+
+
+class TestBot(unittest.TestCase):
+    def gh(self, *issues):
+        return C.FakeGH(list(issues), quiet=True)
+
+    def test_run_all_expires_with_comment_and_label_and_closes(self):
+        gh = self.gh(claim())
+        recs, done = L.run_all(gh, T("2026-12-09T00:00:00Z"))
+        self.assertEqual(recs[0]["status"], "expired")
+        self.assertIn("lease:expired", C.labels_of(gh.issues[1]))
+        self.assertEqual(gh.issues[1]["state"], "closed")
+        self.assertIn("expired", gh.issues[1]["comments"][-1]["body"])
+        n = len(gh.issues[1]["comments"])
+        L.run_all(gh, T("2026-12-10T00:00:00Z"))   # idempotent: no second comment
+        self.assertEqual(len(gh.issues[1]["comments"]), n)
+
+    def test_active_gets_label_and_no_comment(self):
+        gh = self.gh(claim())
+        L.run_all(gh, T("2026-12-02T00:00:00Z"))
+        self.assertIn("lease:active", C.labels_of(gh.issues[1]))
+        self.assertEqual(gh.issues[1]["comments"], [])
+
+    def test_heartbeat_event_replies_and_denies_others(self):
+        i = claim()
+        gh = self.gh(i)
+        hb = F.comment("ada", "/heartbeat", "2026-12-04T10:00:00Z")
+        gh.issues[1]["comments"].append(hb)
+        res = L.handle_comment({"action": "created", "issue": gh.issues[1], "comment": hb}, gh, T("2026-12-04T10:00:01Z"))
+        self.assertEqual(res, "renewed")
+        self.assertIn("2026-12-11T10:00:00Z", gh.issues[1]["comments"][-1]["body"])
+        bad = F.comment("bob", "/heartbeat", "2026-12-04T11:00:00Z")
+        gh.issues[1]["comments"].append(bad)
+        self.assertEqual(L.handle_comment({"action": "created", "issue": gh.issues[1], "comment": bad}, gh, T("2026-12-04T11:00:01Z")), "denied")
+
+    def test_release_event_closes_and_keeps_notes(self):
+        gh = self.gh(claim())
+        rc = F.comment("ada", "/release dead end: LP bound", "2026-12-04T10:00:00Z")
+        gh.issues[1]["comments"].append(rc)
+        res = L.handle_comment({"action": "created", "issue": gh.issues[1], "comment": rc}, gh, T("2026-12-04T10:00:01Z"))
+        self.assertEqual(res, "released")
+        self.assertEqual(gh.issues[1]["state"], "closed")
+        recs = L.all_leases(gh, T("2026-12-05T00:00:00Z"))
+        self.assertEqual(recs[0]["failed_routes"], "dead end: LP bound")
+
+    def test_late_heartbeat_event_says_ended(self):
+        gh = self.gh(claim())
+        hb = F.comment("ada", "/heartbeat", "2026-12-09T10:00:00Z")
+        gh.issues[1]["comments"].append(hb)
+        res = L.handle_comment({"action": "created", "issue": gh.issues[1], "comment": hb}, gh, T("2026-12-09T10:00:01Z"))
+        self.assertEqual(res, "ended")
+
+    def test_release_form_closes_claim_and_form(self):
+        c = claim()
+        rel = F.issue(2, "release", F.release_body(ref="#1"), user="ada", created="2026-12-03T00:00:00Z",
+                      labels=["id:REL-0001", f"problem:{F.PID}"])
+        gh = self.gh(c, rel)
+        recs, _ = L.run_all(gh, T("2026-12-04T00:00:00Z"))
+        self.assertEqual(recs[0]["status"], "released")
+        self.assertEqual(gh.issues[1]["state"], "closed")
+        self.assertEqual(gh.issues[2]["state"], "closed")
+        self.assertIn("SAT: timed out", recs[0]["failed_routes"])
+
+    def test_several_leases_per_problem_and_duplicates_skipped(self):
+        a, b = claim(1, "ada"), claim(2, "bob")
+        d = claim(3, "ada")
+        d["labels"].append({"name": "duplicate"})
+        recs = L.all_leases(self.gh(a, b, d), T("2026-12-02T00:00:00Z"))
+        self.assertEqual([r["claimant"] for r in recs], ["ada", "bob"])
+
+
+if __name__ == "__main__":
+    unittest.main()
