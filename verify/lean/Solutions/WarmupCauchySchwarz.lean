@@ -1,7 +1,6 @@
 import Statements.WarmupCauchySchwarz
 
 /-! Reference proof (binding test). -/
-the self-test job in verify.yml. -/
 
 theorem warmupCauchySchwarz_solved : WarmupCauchySchwarz.Claim := by
   intro n a b
