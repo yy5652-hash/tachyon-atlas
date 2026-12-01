@@ -61,6 +61,8 @@ def validate(kind, fields, problems):
     errs, warns, parsed = [], [], {}
     for key, label, required, vtype in SPEC[kind]:
         v = fields.get(label, "").strip()
+        if not required and v.lower() in ("none", "n/a", "na", "-", "_no response_"):
+            v = ""  # optional field left empty on purpose
         if vtype == "checks":
             boxes = C.checkboxes(fields.get(label, ""))
             if required and (not boxes or not all(ok for ok, _ in boxes)):
