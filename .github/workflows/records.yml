@@ -1,5 +1,6 @@
-# Records bot: turns a maintainer's `status:check_passed` into a public verification record, and handles /approve and
-# /revoke. Trusted code only: it checks out main, never the pull request, and reads issue text as data.
+# Records bot: turns a maintainer's `status:check_passed` (pass) or `status:check_failed` (fail, error or inconclusive, derived
+# from the run) into a public verification record, keeps the digest-bound /approve ledger (and re-checks it when the issue is
+# edited), and handles /revoke. Trusted code only: it checks out main, never the pull request, and reads issue text as data.
 # It refuses unless the acting user has write access, a successful `verify` run exists for the linked PR's head
 # commit (lean / certified), the evidence hash matches, or (reviewed) two distinct maintainers approved. See
 # tools/bot/records.py and MAINTAINERS.md. If a run is dropped by the concurrency queue, re-run it with
@@ -7,7 +8,7 @@
 name: records
 on:
   issues:
-    types: [labeled]
+    types: [labeled, edited]
   issue_comment:
     types: [created]
   workflow_dispatch:
@@ -22,11 +23,17 @@ on:
       reason:
         description: "Reason (required to revoke)"
         required: false
+      outcome:
+        description: "pass (strict, like the label) or record a non-passing outcome"
+        type: choice
+        options: [pass, fail, error, inconclusive]
+        default: pass
 permissions:
   contents: write        # commit records/ and data/
   issues: write          # labels and comments
   actions: write         # read verify runs; dispatch the site build
   pull-requests: read    # PR head and changed files
+  checks: read           # the verify job's binding annotation
 concurrency:
   group: atlas-records
   cancel-in-progress: false
@@ -34,7 +41,9 @@ jobs:
   records:
     if: >-
       github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'issues' && github.event.label.name == 'status:check_passed') ||
+      (github.event_name == 'issues' && github.event.action == 'labeled' &&
+       (github.event.label.name == 'status:check_passed' || github.event.label.name == 'status:check_failed')) ||
+      (github.event_name == 'issues' && github.event.action == 'edited') ||
       (github.event_name == 'issue_comment' && github.event.issue.pull_request == null &&
        (startsWith(github.event.comment.body, '/approve') || startsWith(github.event.comment.body, '/revoke')))
     runs-on: ubuntu-latest
@@ -51,6 +60,7 @@ jobs:
           SUBMISSION: ${{ github.event.inputs.submission }}
           REVOKE: ${{ github.event.inputs.revoke }}
           REASON: ${{ github.event.inputs.reason }}
+          OUTCOME: ${{ github.event.inputs.outcome }}
         run: tools/bot/records_run.sh
       - name: Commit records and data
         env:
@@ -60,4 +70,5 @@ jobs:
           SUBMISSION: ${{ github.event.inputs.submission }}
           REVOKE: ${{ github.event.inputs.revoke }}
           REASON: ${{ github.event.inputs.reason }}
+          OUTCOME: ${{ github.event.inputs.outcome }}
         run: tools/bot/commit_data.sh records tools/bot/records_run.sh

@@ -15,7 +15,7 @@ REST API for every action that creates or removes a record.
 | claims (`claims.yml`) | 7-day leases, `/heartbeat`, `/release`, expiry | verifies anything |
 | digest (`digest.yml`) | weekly summary issue and `data/digest/` | |
 | verify (`verify.yml`) | runs on pull requests (forks included, no secrets): Lean and certified checks, unit tests, site build | writes to the repository |
-| records (`records.yml`) | writes `records/<SUB-id>.json` when a maintainer allows it; handles `/approve`, `/revoke` | records without a passing run, a maintainer, or the evidence hash |
+| records (`records.yml`) | writes `records/<SUB-id>.json` for every outcome a maintainer labels (`status:check_passed` = pass; `status:check_failed` = fail, error or inconclusive); keeps the digest-bound `/approve` ledger; handles `/revoke` | records a pass without a bound passing run, a maintainer, or the evidence hash |
 
 ## Review a submission
 
@@ -34,14 +34,26 @@ REST API for every action that creates or removes a record.
 1. The author opens a pull request that changes ONLY the submission file
    (`verify/lean/Solutions/<Module>.lean` or `verify/certified/submissions/<id>/<name>.json`) and a submission issue whose
    Commit field is that pull request.
-2. Wait for the `verify` run on the pull request: job `lean (<Module>)` or `certified (<id>)` must be green.
-   Exit codes of the certified checker: 0 accepted, 1 rejected, 2 runner error (a red job, never a verdict).
+2. Wait for the `verify` run on the pull request: job `lean (<Module>)` or `certified (<id>)` must be green. For a
+   first-time contributor's fork PR the run does not start until you approve it (see the last section); the author
+   cannot hurry this, so look at the PR list. Exit codes of the certified checker: 0 accepted, 1 rejected, 2 runner error (a red job, never a verdict).
 3. Set the label `status:check_passed` on the submission issue.
-4. The records bot (a) checks that you have write access, (b) finds the PR and its current head commit, (c) requires a
-   successful `verify` run for that head with the problem's job, (d) requires that the PR changed nothing but the
-   submission file, (e) checks the file's SHA-256 against the issue and, for Lean, the frozen statement hash and
-   protocol version. It then writes `records/SUB-NNNN.json`, comments on the issue and the site rebuilds.
-   If a condition fails it comments the reason and puts the label back to `status:under_review`.
+4. The records bot (a) checks that you have write access, (b) finds the PR (target `main`) and its current head commit,
+   (c) requires a completed successful `verify` run that is bound to that PR number and head, and contains the
+   problem's job (job id recorded), (d) takes the base commit that run used from the job's `atlas-binding` annotation
+   (or the run's own `pull_requests` list, empty for forks), requires it to be on `main`, and reads the checker version,
+   permalink and frozen statement hash from THAT commit, not from today's `main`, (e) requires that the PR changed
+   nothing but the submission file, (f) checks the file's SHA-256 against the issue and the protocol version. It then
+   writes `records/SUB-NNNN.json` with a `binding` object (PR, base, head, run id, job id), comments on the issue and the
+   site rebuilds. If a condition fails it comments the reason and puts the label back to `status:under_review`.
+   A run from before the `atlas-binding` step (and from a fork) cannot be recorded as a pass: re-run `verify`
+   (Actions, re-run jobs) so it prints the annotation.
+4b. Failure records: set `status:check_failed` instead. The bot writes a record whose verdict comes from the run: a failed
+   job is `fail`; a cancelled, timed-out or skipped job, a workflow that broke before the job, or a PR that changes more
+   than the one file is `error`; no run, or no job for this problem, is `inconclusive`. The run log is linked. If the job
+   actually succeeded the bot refuses (label `status:check_passed` instead). To force an outcome, run `records` by hand
+   with `outcome` fail, error or inconclusive. A later pass supersedes a failure record (the old one gets
+   `superseded_by`); a failure label on a submission with an active pass is refused until you `/revoke` it.
 5. Merge the pull request only if you want the file in the repository; the record does not depend on the merge.
 
 If a run is dropped by the queue (one pending run per concurrency group), start `records` by hand:
@@ -51,10 +63,24 @@ Actions, records, Run workflow, submission `SUB-0001`.
 
 No automatic check exists, so the record needs people. Two maintainers other than the submitter each comment `/approve`
 (first line of the comment) on the submission issue, then a maintainer sets `status:check_passed`. If the label is already
-set, the second `/approve` triggers the record. The record lists the reviewers and does not set `verified_by`: a reviewed
+set, the second current `/approve` triggers the record.
+
+Each `/approve` is bound to a digest of the issue body, the evidence SHA-256 and the commit as they were when you approved:
+the bot keeps a ledger comment (`<!-- atlas-approvals -->`, written only by the bot). If the author edits the issue, changes
+the evidence hash or the commit, earlier approvals stop counting; the bot updates the ledger comment and a refusal names who
+must comment `/approve` again. An `/approve` the bot never saw (dropped event) is listed as "no record of it": comment again.
+Read the issue again before re-approving. `status:check_failed` records a `fail` (no approvals needed). The record lists the reviewers and does not set `verified_by`: a reviewed
 tier counts as resolved only when literature-confirmed. Reviews by AI are never recorded as peer review.
 
 ## Credit and points
+
+Open-problem points are bound to ONE submission. When you mark an open problem resolved or disproved, set `credit.submission`
+to the SUB id (and `credit.person` to someone named among that record's contributors). The build awards points only if
+that submission has a valid pass under the problem's CURRENT `protocol_version` (a pass under an older version does not
+count after a bump), the record has a `binding` object (records written before binding, such as R-0001 and R-0002, are
+legacy: valid passes, never open-problem points) and the person is a contributor in the record. `validate.py` enforces
+`credit.submission` for resolved or disproved open problems. The site shows problem status, verified passes and open-problem
+points as three separate numbers, from one function (`site_src/scoring.py`).
 
 A record alone does not change a problem. For an open problem, after the record exists, open a pull request that sets in the
 problem file: `problem_status` (`resolved`, `disproved` or `improved` with a `status_note`), `verified_by: platform`,
@@ -98,4 +124,4 @@ statement check, a source check and a license check before a `problems/<id>.md` 
 Local disk is tight: never download Mathlib locally; Lean runs only in GitHub Actions.
 
 ## First-time outside contributors: approve their CI run
-GitHub does not run workflows on a pull request from a first-time outside contributor until a maintainer approves it. Open the PR, then "Approve and run workflows" (or Actions → the waiting run → Approve). After that, `verify` runs as usual. Tested live on 2026-12-01 with an outside account (PR #5 → SUB-0002 → R-0002).
+GitHub does not run workflows on a pull request from a first-time outside contributor until a maintainer approves it. Open the PR, then "Approve and run workflows" (or Actions → the waiting run → Approve). After that, `verify` runs as usual. Until you do, the contributor sees nothing happen; the site lists this as the "maintainer approves first fork run" step, so check the Actions tab for waiting runs. Tested live on 2026-12-01 with an outside account (PR #5 → SUB-0002 → R-0002).

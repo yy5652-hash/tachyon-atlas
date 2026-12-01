@@ -170,6 +170,8 @@ def validate(path):
     if ps in ("resolved","disproved"):
         if fm["verified_by"] == "none": errs.append(f"{ps} requires verified_by platform or literature")
         if not fm.get("credit"): errs.append(f"{ps} requires credit")
+        elif fm.get("kind", "open") == "open" and not (isinstance(fm["credit"], dict) and fm["credit"].get("person") and fm["credit"].get("submission")):
+            errs.append(f"{ps} requires credit.person and credit.submission (the SUB id the points are bound to)")
         if fm["verification_required"] == "reviewed" and fm["verified_by"] != "literature":
             errs.append(f"tier reviewed can be {ps} only when literature-confirmed")
     if not isinstance(fm["submissions"], list): errs.append("submissions must be a list")

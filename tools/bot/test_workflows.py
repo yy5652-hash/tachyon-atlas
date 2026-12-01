@@ -47,6 +47,20 @@ class TestWorkflows(unittest.TestCase):
         self.assertIn("group: atlas-records", t)
         self.assertIn("ref: main", t)
         self.assertIn("status:check_passed", t)
+        self.assertIn("status:check_failed", t)       # failure records
+        self.assertRegex(t, r"types: \[labeled, edited\]")   # edits re-check the approvals ledger
+        self.assertIn("checks: read", t)              # to read the binding annotation
+        self.assertIn("OUTCOME", t)
+
+    def test_every_problem_job_prints_the_binding_notice_the_bot_parses(self):
+        import sys
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import records as R
+        t = (ROOT / ".github/workflows/verify.yml").read_text()
+        self.assertEqual(t.count(f"::notice title={R.BINDING_TITLE}::pr=$PR base=$BASE head=$HEAD"), 2)   # lean and certified
+        for job in ("lean", "certified"):
+            body = t.split(f"\n  {job}:\n")[1].split("\n    steps:\n")[1]
+            self.assertIn("atlas-binding", body.split("uses:")[0], job)    # first step, before any checkout
 
 
 if __name__ == "__main__":

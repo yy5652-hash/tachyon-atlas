@@ -57,6 +57,10 @@
         "sha256": {
           "type": "string",
           "pattern": "^[0-9a-f]{64}$"
+        },
+        "raw_url": {
+          "type": "string",
+          "format": "uri"
         }
       }
     },
@@ -228,6 +232,83 @@
         },
         "reason": {
           "type": "string"
+        }
+      }
+    },
+    "binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "head_sha"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "ci-run",
+            "review"
+          ]
+        },
+        "pr_number": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "base_ref": {
+          "type": "string"
+        },
+        "base_sha": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "head_sha": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "source": {
+          "enum": [
+            "annotation",
+            "run.pull_requests"
+          ]
+        },
+        "run_id": {
+          "type": "integer"
+        },
+        "job_id": {
+          "type": "integer"
+        },
+        "job_name": {
+          "type": "string"
+        },
+        "job_url": {
+          "type": "string",
+          "format": "uri"
+        },
+        "submission_digest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "approvals": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "login",
+              "digest"
+            ],
+            "properties": {
+              "login": {
+                "type": "string"
+              },
+              "comment_id": {
+                "type": "integer"
+              },
+              "digest": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              }
+            }
+          }
         }
       }
     }

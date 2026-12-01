@@ -3,9 +3,13 @@
 and label it. It NEVER marks anything verified: only a maintainer can set status:check_passed.
 
 Usage (Actions):  intake.py --event "$GITHUB_EVENT_PATH"
-Dry run:          intake.py --dry-run --event tools/bot/fixtures/event_claim_opened.json \
-                            [--issues tools/bot/fixtures/issues.json]
-The issue body is read from the event JSON file, never from a shell argument."""
+Dry run:          intake.py --dry-run --event tools/bot/dryrun/event_claim_opened.json \
+                            [--issues tools/bot/dryrun/issues.json]
+Dry run, form only: intake.py --dry-run --strict --kind submission --form my_form.md [--user NAME]
+                  (my_form.md is the issue body as `### Label` sections, see join.txt; no GitHub, no network)
+--strict: exit 1 when the result is `needs fields` or `duplicate` (default: always 0 after a parsed event). Exit 2: usage or
+unreadable input. Required checkboxes and dropdown values are checked against .github/ISSUE_TEMPLATE/<kind>.yml.
+The issue body is read from a file, never from a shell argument."""
 import argparse
 import json
 import re
@@ -18,7 +22,44 @@ import common as C  # noqa: E402
 MARK = "<!-- atlas-intake -->"
 SHA_RE = re.compile(r"\b[0-9a-f]{64}\b")
 URL_RE = re.compile(r"https?://[^\s<>)\"]+")
-CERT_TYPES = ("Lean proof", "Exact certificate", "Reproducible computation", "Written argument (expert review)", "None")
+TEMPLATE_DIR = ".github/ISSUE_TEMPLATE"
+_TEMPLATES = {}
+
+
+def norm_text(t):
+    return re.sub(r"\s+", " ", (t or "").replace("`", "")).strip().lower()
+
+
+def template_spec(kind, root=None):
+    """{label: {"type", "options", "required"}} read from .github/ISSUE_TEMPLATE/<kind>.yml (stdlib parse of the few shapes
+    the templates use): dropdown options, and checkbox options with the ones marked `required: true`."""
+    root = root or C.ROOT
+    key = (str(root), kind)
+    if key in _TEMPLATES:
+        return _TEMPLATES[key]
+    out = {}
+    try:
+        text = (root / TEMPLATE_DIR / f"{kind}.yml").read_text(encoding="utf-8")
+    except OSError:
+        text = ""
+    for chunk in re.split(r"(?m)^  - type: ", text)[1:]:
+        typ = chunk.split("\n", 1)[0].strip()
+        m = re.search(r"(?m)^      label: (.+)$", chunk)
+        if not m or typ not in ("dropdown", "checkboxes"):
+            continue
+        unq = lambda x: x.strip().strip("\"'")
+        label, opts, req = unq(m.group(1)), [], []
+        if typ == "dropdown":
+            om = re.search(r"(?m)^      options:\n((?:        - .+\n?)+)", chunk)
+            opts = [unq(x[10:]) for x in (om.group(1).splitlines() if om else [])]
+        else:
+            for item in re.finditer(r"(?m)^        - label: (.+)\n(?:          required: (true|false))?", chunk):
+                opts.append(unq(item.group(1)))
+                if item.group(2) == "true":
+                    req.append(unq(item.group(1)))
+        out[label] = {"type": typ, "options": opts, "required": req}
+    _TEMPLATES[key] = out
+    return out
 
 # (key, form label, required, validator). Labels MUST equal the labels in .github/ISSUE_TEMPLATE/*.yml
 # (tests/test_intake.py checks this).
@@ -29,14 +70,14 @@ SPEC = {
     "submission": [("problem_id", "Problem id", True, "problem"), ("claim_id", "Claim ID", False, "claim_id"),
                    ("protocol_version", "Protocol version", True, "int"),
                    ("statement_sha256", "Statement SHA-256", False, "sha"),
-                   ("certificate_type", "Certificate type", True, "cert"),
-                   ("result_type", "Result type", True, None), ("contributors", "Contributors", True, "contributors"),
+                   ("certificate_type", "Certificate type", True, "enum"),
+                   ("result_type", "Result type", True, "enum"), ("contributors", "Contributors", True, "contributors"),
                    ("commit", "Commit", True, "url"), ("evidence", "Evidence URL and SHA-256", True, "evidence"),
                    ("method", "Method and how to re-run it", True, None),
                    ("limits", "What this does not show", True, None), ("honesty", "Disclosure", True, "checks")],
     "release": [("problem_id", "Problem id", True, "problem"), ("claim_issue", "Claim issue", True, "claim_ref"),
-                ("reason", "Reason", True, None), ("failed_routes", "Failed routes", True, None)],
-    "dispute": [("problem_id", "Problem id", True, "problem"), ("target", "What is disputed", True, None),
+                ("reason", "Reason", True, "enum"), ("failed_routes", "Failed routes", True, None)],
+    "dispute": [("problem_id", "Problem id", True, "problem"), ("target", "What is disputed", True, "enum"),
                 ("ref", "Submission or record id", False, None), ("evidence", "Evidence", True, None)],
     "new-problem": [("title", "Title", True, None), ("source", "Source link and license", True, None),
                     ("statement", "Precise statement", True, None), ("method", "Check required", True, None),
@@ -59,13 +100,20 @@ NEXT_STEPS = {
 def validate(kind, fields, problems):
     """Return (errors, warnings, parsed). `parsed` holds normalized values (problem id, contributors, ...)."""
     errs, warns, parsed = [], [], {}
+    tmpl = template_spec(kind)
     for key, label, required, vtype in SPEC[kind]:
         v = fields.get(label, "").strip()
         if not required and v.lower() in ("none", "n/a", "na", "-", "_no response_"):
             v = ""  # optional field left empty on purpose
         if vtype == "checks":
             boxes = C.checkboxes(fields.get(label, ""))
-            if required and (not boxes or not all(ok for ok, _ in boxes)):
+            ticked = {norm_text(t) for ok, t in boxes if ok}
+            need = (tmpl.get(label) or {}).get("required") or []
+            if required and need:
+                for opt in need:
+                    if norm_text(opt) not in ticked:
+                        errs.append(f"{label}: tick the box \"{opt[:70]}\"")
+            elif required and (not boxes or not all(ok for ok, _ in boxes)):
                 errs.append(f"{label}: every box must be ticked")
             continue
         if not v:
@@ -83,8 +131,8 @@ def validate(kind, fields, problems):
             errs.append(f"{label}: expected a whole number")
         elif vtype == "sha" and not re.fullmatch(r"[0-9a-f]{64}", v):
             errs.append(f"{label}: expected 64 lowercase hex characters")
-        elif vtype == "cert" and v not in CERT_TYPES:
-            errs.append(f"{label}: pick one of the listed types")
+        elif vtype == "enum" and (tmpl.get(label) or {}).get("options") and v not in tmpl[label]["options"]:
+            errs.append(f"{label}: `{v[:60]}` is not one of: " + "; ".join(tmpl[label]["options"]))
         elif vtype == "url" and not re.fullmatch(r"https?://\S+", v):
             errs.append(f"{label}: expected an http(s) URL")
         elif vtype == "evidence":
@@ -206,18 +254,48 @@ def handle(event, gh, problems, now=None):
     return f"{iid}: " + ("duplicate" if dup else "needs fields" if errs else "ok")
 
 
+def form_event(kind, body, user="you", number=1):
+    """A synthetic `issues: opened` event for a form body (dry runs only)."""
+    return {"action": "opened", "sender": {"login": user},
+            "issue": {"number": number, "title": f"{C.KINDS[kind][1]} dry run", "body": body, "user": {"login": user, "type": "User"},
+                      "created_at": C.iso(C.now_utc()), "state": "open", "author_association": "NONE", "labels": [{"name": kind}],
+                      "html_url": f"https://example.invalid/issues/{number}", "node_id": f"N{number}"}}
+
+
+def exit_code(result, strict):
+    """0 normally; with --strict, 1 when the form needs fields or is a duplicate."""
+    return 1 if strict and (result.endswith(": needs fields") or result.endswith(": duplicate")) else 0
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--event", required=True)
+    ap.add_argument("--event", help="event JSON (as GitHub sends it)")
     ap.add_argument("--dry-run", action="store_true", help="use fixture issues instead of the GitHub API; print actions")
     ap.add_argument("--issues", help="fixture issues JSON for --dry-run")
+    ap.add_argument("--form", help="with --dry-run: a file holding the issue body (### Label sections) instead of --event")
+    ap.add_argument("--kind", choices=sorted(C.KINDS), help="with --form: the form kind")
+    ap.add_argument("--user", default="you", help="with --form: the issue author's login")
+    ap.add_argument("--strict", action="store_true", help="exit 1 on `needs fields` or `duplicate`")
     a = ap.parse_args()
-    event = json.loads(Path(a.event).read_text(encoding="utf-8"))
+    try:
+        if a.form:
+            if not (a.dry_run and a.kind):
+                ap.error("--form needs --dry-run and --kind")
+            event = form_event(a.kind, Path(a.form).read_text(encoding="utf-8"), a.user)
+        elif a.event:
+            event = json.loads(Path(a.event).read_text(encoding="utf-8"))
+        else:
+            ap.error("give --event or --form")
+    except (OSError, ValueError) as e:
+        print(f"error: cannot read the input: {e}", file=sys.stderr)
+        sys.exit(2)
     gh = C.make_gh(a.dry_run, a.issues)
     if a.dry_run:  # make the event's issue visible to the fake API
         gh.issues.setdefault(event["issue"]["number"], {**event["issue"], "comments": []})
         gh.issues[event["issue"]["number"]].setdefault("comments", [])
-    print(handle(event, gh, C.known_problems()))
+    res = handle(event, gh, C.known_problems())
+    print(res)
+    sys.exit(exit_code(res, a.strict))
 
 
 if __name__ == "__main__":

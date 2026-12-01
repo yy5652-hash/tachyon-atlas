@@ -8,6 +8,9 @@
 #  * Job names are part of the contract: `lean (<Pid>)` and `certified (<id>)`. The records bot (records.yml)
 #    accepts a record only if the successful run contains the job for its problem, and only for a PR that changes
 #    nothing but the submission file (so a PR cannot edit this workflow to fake a pass).
+#  * Each problem job prints `::notice title=atlas-binding::pr=N base=SHA head=SHA`. The records bot reads it from the job's
+#    check-run annotations, so a record is bound to the exact PR, base commit and head commit the job ran on (the run's own
+#    pull_requests list is empty for forks), and takes the checker version and permalink from that base commit.
 #  * Exit codes are asserted exactly: 0 accepted, 1 rejected, 2 runner error. A crash is never a pass or a rejection.
 name: verify
 on:
@@ -94,6 +97,12 @@ jobs:
       matrix:
         mod: ${{ fromJSON(needs.plan.outputs.lean) }}
     steps:
+      - name: Bind this run to the pull request (the records bot reads this notice)
+        env:
+          PR: ${{ github.event.pull_request.number }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: echo "::notice title=atlas-binding::pr=$PR base=$BASE head=$HEAD"
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with: { path: pr, fetch-depth: 0, persist-credentials: false }
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -147,6 +156,12 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.certified) }}
     steps:
+      - name: Bind this run to the pull request (the records bot reads this notice)
+        env:
+          PR: ${{ github.event.pull_request.number }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: echo "::notice title=atlas-binding::pr=$PR base=$BASE head=$HEAD"
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with: { path: pr, persist-credentials: false }
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0

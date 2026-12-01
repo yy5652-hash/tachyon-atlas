@@ -11,11 +11,14 @@ import records as R
 
 REPO = "o/r"
 HEAD = "a" * 40
+BASE = "1" * 40
 LEAN_PID, CERT_PID, REV_PID = "warmup-cauchy-schwarz", "qubit-code-7-3-3-existence", "arrow-of-time"
 STMT_SHA = "b" * 64
 SUBMISSION = b"theorem warmupCauchySchwarz_solved : WarmupCauchySchwarz.Claim := by sorry_free\n"
 CERT_FILE = b'{"vectors": []}'
 NOW = C.parse_ts("2026-12-01T12:00:00Z")
+BASE_CHECKER = b"# checker as of the base commit\n"
+BASE_CERT = b'VERSION = "1.0.1"\n'
 
 
 def sha(b):
@@ -45,7 +48,8 @@ def make_root(tmp):
 class Env:
     """A repository with one submission issue and the REST data a successful lean check would have."""
 
-    def __init__(self, tmp, pid=LEAN_PID, files=None, runs=None, jobs=None, evidence=None, **form):
+    def __init__(self, tmp, pid=LEAN_PID, files=None, runs=None, jobs=None, evidence=None, annotations=True, pr_base_ref="main",
+                 compare="ahead", **form):
         self.root = make_root(tmp)
         tier = R.problem_meta(pid, self.root)["tier"]
         path = {"lean": "verify/lean/Solutions/WarmupCauchySchwarz.lean",
@@ -64,14 +68,25 @@ class Env:
             "/collaborators/maint2/permission": {"permission": "write", "role_name": "maintain"},
             "/collaborators/ada/permission": {"permission": "write", "role_name": "write"},
             "/collaborators/rando/permission": {"permission": "read", "role_name": "read"},
-            "/pulls/7": {"head": {"sha": HEAD}},
+            "/pulls/7": {"head": {"sha": HEAD, "repo": {"full_name": "fork/r"}}, "base": {"ref": pr_base_ref, "sha": BASE}},
+            f"/compare/{BASE}...main": {"status": compare},
             "/pulls/7/files?per_page=100": [{"filename": x} for x in (files if files is not None else [path])],
             f"/actions/workflows/verify.yml/runs?head_sha={HEAD}&event=pull_request&per_page=30": {"workflow_runs": runs if runs is not None else [
                 {"id": 99, "head_sha": HEAD, "status": "completed", "conclusion": "success", "created_at": "2026-12-01T10:00:00Z",
-                 "run_started_at": "2026-12-01T10:00:00Z", "updated_at": "2026-12-01T10:03:30Z", "html_url": f"https://github.com/{REPO}/actions/runs/99"}]},
-            "/actions/runs/99/jobs?per_page=100": {"jobs": jobs if jobs is not None else [{"name": job, "conclusion": "success"}, {"name": "plan", "conclusion": "success"}]},
+                 "run_started_at": "2026-12-01T10:00:00Z", "updated_at": "2026-12-01T10:03:30Z", "html_url": f"https://github.com/{REPO}/actions/runs/99",
+                 "event": "pull_request", "pull_requests": [], "head_repository": {"full_name": "fork/r"}}]},
+            "/actions/runs/99/jobs?per_page=100": {"jobs": jobs if jobs is not None else [
+                {"id": 555, "run_id": 99, "name": job, "conclusion": "success", "html_url": f"https://github.com/{REPO}/actions/runs/99/job/555"},
+                {"id": 556, "run_id": 99, "name": "plan", "conclusion": "success"}]},
         }
-        self.gh = C.FakeGH([iss], quiet=True, data=data, files={(path, HEAD): data_bytes} if path else {})
+        if annotations:
+            data["/check-runs/555/annotations?per_page=50"] = [{"title": "atlas-binding", "message": f"pr=7 base={BASE} head={HEAD}"}]
+        base_files = {("verify/lean/scripts/check_lean.py", BASE): BASE_CHECKER,
+                      ("verify/lean/lean-toolchain", BASE): b"leanprover/lean4:v4.36.0\n",
+                      ("verify/lean/lake-manifest.json", BASE): json.dumps({"packages": [{"name": "mathlib", "rev": "fc4f59e577feb1a4956671bc04ac18aaaf8cd842"}]}).encode(),
+                      ("verify/lean/Statements/WarmupCauchySchwarz.sha256", BASE): (STMT_SHA + "  WarmupCauchySchwarz.lean\n").encode(),
+                      (f"verify/certified/checkers/{CERT_PID}/check.py", BASE): BASE_CERT}
+        self.gh = C.FakeGH([iss], quiet=True, data=data, files={**base_files, **({(path, HEAD): data_bytes} if path else {})})
         self.issue = self.gh.issues[5]
 
     def label_event(self, actor="maint"):
@@ -84,7 +99,9 @@ class Env:
         return [json.loads(f.read_text()) for f in sorted((self.root / "records").glob("*.json"))]
 
     def last_comment(self):
-        return self.issue["comments"][-1]["body"] if self.issue["comments"] else ""
+        """The records bot's own message (it keeps one, updated in place)."""
+        mine = [c["body"] for c in self.issue["comments"] if c["body"].startswith(R.MARK)]
+        return mine[-1] if mine else ""
 
 
 SCHEMA = json.loads((Path(__file__).resolve().parents[2] / "verify" / "record.schema.json").read_text())
@@ -117,6 +134,73 @@ class TestLean(unittest.TestCase):
         self.assertEqual(r["contributors"][0]["name"], "Ada Example")
         self.assertTrue((self.e.root / "records" / "SUB-0001.json").exists())
         self.assertIn("R-0001", self.e.last_comment())
+
+    def test_record_is_bound_to_pr_base_head_run_and_job(self):
+        self.e.run()
+        (r,) = self.e.records()
+        self.assertEqual(r["binding"], {"kind": "ci-run", "pr_number": 7, "base_ref": "main", "head_sha": HEAD, "base_sha": BASE,
+                                        "source": "annotation", "run_id": 99, "job_id": 555, "job_name": "lean (WarmupCauchySchwarz)",
+                                        "job_url": f"https://github.com/{REPO}/actions/runs/99/job/555"})
+        # checker version and permalink come from the trusted base commit, not from main
+        self.assertEqual(r["checker"]["version"], "sha256:" + sha(BASE_CHECKER)[:12])
+        self.assertNotEqual(r["checker"]["version"], "sha256:" + sha(b"# checker\n")[:12])
+        self.assertEqual(r["checker"]["source_url"], f"https://github.com/{REPO}/blob/{BASE}/verify/lean/scripts/check_lean.py")
+        self.assertEqual(r["evidence"]["raw_url"], f"https://raw.githubusercontent.com/{REPO}/{HEAD}/verify/lean/Solutions/WarmupCauchySchwarz.lean")
+
+    def test_binding_from_the_runs_own_pull_request_data(self):
+        run = {"id": 99, "head_sha": HEAD, "status": "completed", "conclusion": "success", "created_at": "2026-12-01T10:00:00Z",
+               "updated_at": "2026-12-01T10:03:30Z", "html_url": "u", "pull_requests": [{"number": 7, "base": {"sha": BASE}, "head": {"sha": HEAD}}]}
+        with tempfile.TemporaryDirectory() as t:
+            e = Env(t, runs=[run], annotations=False)
+            self.assertIn("recorded", e.run())
+            self.assertEqual(e.records()[0]["binding"]["source"], "run.pull_requests")
+
+    def test_refuses_run_that_cannot_be_tied_to_the_pr_and_base(self):
+        t = tempfile.TemporaryDirectory(); self.addCleanup(t.cleanup)
+        e = Env(t.name, annotations=False)          # fork run: empty pull_requests and no annotation
+        self.assertIn("refused", e.run())
+        self.assertIn("cannot be tied to PR #7", e.last_comment())
+        self.assertEqual(e.records(), [])
+
+    def test_refuses_run_of_another_pr_or_other_head_repo(self):
+        base = {"id": 99, "head_sha": HEAD, "status": "completed", "conclusion": "success", "created_at": "2026-12-01T10:00:00Z",
+                "updated_at": "2026-12-01T10:03:30Z", "html_url": "u", "event": "pull_request"}
+        self.refused(runs=[dict(base, pull_requests=[{"number": 8, "base": {"sha": BASE}}])])
+        self.refused(runs=[dict(base, pull_requests=[], head_repository={"full_name": "evil/r"})])
+        self.refused(runs=[dict(base, event="push")])
+
+    def test_refuses_annotation_for_other_pr_or_head(self):
+        for msg in (f"pr=8 base={BASE} head={HEAD}", f"pr=7 base={BASE} head={'c' * 40}"):
+            t = tempfile.TemporaryDirectory(); self.addCleanup(t.cleanup)
+            e = Env(t.name)
+            e.gh.data["/check-runs/555/annotations?per_page=50"] = [{"title": "atlas-binding", "message": msg}]
+            self.assertIn("refused", e.run())
+            self.assertIn("binding annotation", e.last_comment())
+        t = tempfile.TemporaryDirectory(); self.addCleanup(t.cleanup)
+        e = Env(t.name)    # an annotation without the right title is ignored
+        e.gh.data["/check-runs/555/annotations?per_page=50"] = [{"title": "other", "message": f"pr=7 base={BASE} head={HEAD}"}]
+        self.assertIn("refused", e.run())
+
+    def test_refuses_disagreeing_sources_and_base_off_main(self):
+        t = tempfile.TemporaryDirectory(); self.addCleanup(t.cleanup)
+        e = Env(t.name)
+        e.gh.data[f"/actions/workflows/verify.yml/runs?head_sha={HEAD}&event=pull_request&per_page=30"]["workflow_runs"][0]["pull_requests"] = [
+            {"number": 7, "base": {"sha": "2" * 40}, "head": {"sha": HEAD}}]
+        self.assertIn("disagree", e.run() and e.last_comment())
+        self.refused(compare="diverged")
+        self.refused(compare="behind")
+        e = self.refused(pr_base_ref="release")
+        self.assertIn("targets `release`", e.last_comment())
+
+    def test_job_of_another_run_does_not_count(self):
+        self.refused(jobs=[{"id": 1, "run_id": 100, "name": "lean (WarmupCauchySchwarz)", "conclusion": "success"}])
+
+    def test_refuses_when_base_files_unreadable(self):
+        t = tempfile.TemporaryDirectory(); self.addCleanup(t.cleanup)
+        e = Env(t.name)
+        del e.gh.files[("verify/lean/scripts/check_lean.py", BASE)]
+        self.assertIn("refused", e.run())
+        self.assertIn("trusted base commit", e.last_comment())
 
     def test_idempotent(self):
         self.e.run(); res = self.e.run()
@@ -182,6 +266,101 @@ class TestLean(unittest.TestCase):
         self.assertIn("no such submission", res)
 
 
+class TestOutcomes(unittest.TestCase):
+    """fail / error / inconclusive records, written on `status:check_failed`."""
+
+    def run_record(self, runs=None, jobs=None, **kw):
+        t = tempfile.TemporaryDirectory(); self.addCleanup(t.cleanup)
+        e = Env(t.name, runs=runs, jobs=jobs, **kw)
+        e.issue["labels"] = [l for l in e.issue["labels"] if l["name"] != "status:check_passed"] + [{"name": "status:check_failed"}]
+        ev = {"action": "labeled", "label": {"name": "status:check_failed"}, "issue": e.issue, "sender": {"login": "maint"}}
+        return e, e.run(ev)
+
+    def run_of(self, conclusion):
+        return [{"id": 99, "head_sha": HEAD, "status": "completed", "conclusion": conclusion, "created_at": "2026-12-01T10:00:00Z",
+                 "updated_at": "2026-12-01T10:02:00Z", "html_url": f"https://github.com/{REPO}/actions/runs/99", "pull_requests": []}]
+
+    def job(self, conclusion):
+        return [{"id": 555, "run_id": 99, "name": "lean (WarmupCauchySchwarz)", "conclusion": conclusion}]
+
+    def test_failed_job_is_a_fail_record_with_the_run_log(self):
+        e, res = self.run_record(self.run_of("failure"), self.job("failure"))
+        self.assertIn("recorded R-0001 (fail)", res)
+        (r,) = e.records()
+        self.assertEqual((r["verdict"], schema_problems(r)), ("fail", []))
+        self.assertEqual(r["log_url"], f"https://github.com/{REPO}/actions/runs/99")
+        self.assertEqual((r["binding"]["job_id"], r["binding"]["run_id"], r["binding"]["base_sha"]), (555, 99, BASE))
+        self.assertNotIn("verified_by", r)
+        self.assertIn("failed", r["notes"])
+        self.assertIn("verdict `fail`", e.last_comment())
+        self.assertIn("status:check_failed", C.labels_of(e.issue))      # the label stays: this is a real outcome
+
+    def test_cancelled_or_unfinished_job_is_an_error(self):
+        for c in ("cancelled", "timed_out", "skipped"):
+            e, res = self.run_record(self.run_of("failure"), self.job(c))
+            self.assertEqual(e.records()[0]["verdict"], "error", c)
+
+    def test_run_that_broke_before_the_job_is_an_error_and_no_run_is_inconclusive(self):
+        e, _ = self.run_record(self.run_of("failure"), [{"id": 1, "run_id": 99, "name": "plan", "conclusion": "failure"}])
+        self.assertEqual(e.records()[0]["verdict"], "error")
+        e, _ = self.run_record(runs=[])
+        (r,) = e.records()
+        self.assertEqual((r["verdict"], schema_problems(r)), ("inconclusive", []))
+        self.assertEqual(r["log_url"], e.issue["html_url"])
+        self.assertNotIn("base_sha", r["binding"])
+        self.assertEqual(r["checker"]["version"], "unbound")
+
+    def test_pr_with_extra_files_is_an_error_record_not_a_pass(self):
+        e, _ = self.run_record(self.run_of("success"), self.job("success"), files=["verify/lean/Solutions/WarmupCauchySchwarz.lean", "x.yml"])
+        self.assertEqual(e.records()[0]["verdict"], "error")
+        self.assertIn("exactly one file", e.records()[0]["notes"])
+
+    def test_passing_job_cannot_be_recorded_as_a_failure(self):
+        e, res = self.run_record()
+        self.assertIn("refused", res)
+        self.assertEqual(e.records(), [])
+        self.assertIn(f"label `{R.PASS_LABEL}`", e.last_comment())
+
+    def test_non_maintainer_failure_label_reverts(self):
+        t = tempfile.TemporaryDirectory(); self.addCleanup(t.cleanup)
+        e = Env(t.name, runs=self.run_of("failure"), jobs=self.job("failure"))
+        e.issue["labels"].append({"name": "status:check_failed"})
+        ev = {"action": "labeled", "label": {"name": "status:check_failed"}, "issue": e.issue, "sender": {"login": "rando"}}
+        self.assertIn("refused", e.run(ev))
+        self.assertEqual(e.records(), [])
+        self.assertNotIn("status:check_failed", C.labels_of(e.issue))
+
+    def test_dispatch_outcome_sets_the_verdict_and_a_pass_supersedes_a_fail(self):
+        e, _ = self.run_record(self.run_of("failure"), self.job("failure"))
+        # the same failure labelled twice is idempotent
+        ev = {"action": "labeled", "label": {"name": "status:check_failed"}, "issue": e.issue, "sender": {"login": "maint"}}
+        self.assertIn("already recorded", e.run(ev))
+        # the author pushes a fix: a new run passes, the maintainer labels check_passed
+        e.gh.data[f"/actions/workflows/verify.yml/runs?head_sha={HEAD}&event=pull_request&per_page=30"] = {"workflow_runs": [
+            {"id": 99, "head_sha": HEAD, "status": "completed", "conclusion": "success", "created_at": "2026-12-01T10:00:00Z",
+             "updated_at": "2026-12-01T10:03:00Z", "html_url": "u", "pull_requests": []}]}
+        e.gh.data["/actions/runs/99/jobs?per_page=100"] = {"jobs": [{"id": 555, "run_id": 99, "name": "lean (WarmupCauchySchwarz)", "conclusion": "success"}]}
+        e.issue["labels"].append({"name": "status:check_passed"})
+        res = e.run()
+        self.assertIn("recorded R-0002 (pass)", res)
+        old, new = sorted(e.records(), key=lambda r: r["id"])
+        self.assertEqual((old["superseded_by"], new["supersedes"], new["verdict"]), ("R-0002", "R-0001", "pass"))
+        self.assertEqual(R.active_record(e.root, "SUB-0001")[1]["id"], "R-0002")
+        # a fail label on a submission that has an active pass is refused until /revoke
+        ev2 = {"action": "labeled", "label": {"name": "status:check_failed"}, "issue": e.issue, "sender": {"login": "maint"}}
+        self.assertIn("passing record", e.run(ev2))
+
+    def test_dispatch_with_explicit_outcome(self):
+        t = tempfile.TemporaryDirectory(); self.addCleanup(t.cleanup)
+        e = Env(t.name)    # the run passed, but a maintainer records the submission as inconclusive (fidelity doubt)
+        res = R.handle("workflow_dispatch", {}, e.gh, root=e.root, repo=REPO, now=NOW,
+                       dispatch={"submission": "SUB-0001", "actor": "maint", "outcome": "inconclusive"})
+        self.assertIn("(inconclusive)", res)
+        self.assertEqual(e.records()[0]["verdict"], "inconclusive")
+        self.assertIn("unknown outcome", R.handle("workflow_dispatch", {}, e.gh, root=e.root, repo=REPO, now=NOW,
+                                                  dispatch={"submission": "SUB-0001", "actor": "maint", "outcome": "maybe"}))
+
+
 class TestCertified(unittest.TestCase):
     def test_certified_record(self):
         with tempfile.TemporaryDirectory() as t:
@@ -190,7 +369,9 @@ class TestCertified(unittest.TestCase):
             (r,) = e.records()
             self.assertEqual(schema_problems(r), [])
             self.assertEqual(r["checker"]["id"], f"certified/{CERT_PID}")
-            self.assertTrue(r["checker"]["version"].startswith("1.0.0+sha256:"))
+            # the version comes from the base commit the run used (1.0.1), not from the local main checkout (1.0.0)
+            self.assertEqual(r["checker"]["version"], "1.0.1+sha256:" + sha(BASE_CERT)[:12])
+            self.assertIn(f"/blob/{BASE}/verify/certified/checkers/{CERT_PID}/check.py", r["checker"]["source_url"])
             self.assertEqual(r["evidence"]["sha256"], sha(CERT_FILE))
 
     def test_certified_needs_its_own_job(self):
@@ -203,9 +384,17 @@ class TestReviewed(unittest.TestCase):
     def env(self, t, approvals):
         e = Env(t, pid=REV_PID, Commit="https://github.com/o/r/commit/" + "f" * 40,
                 **{"Evidence URL and SHA-256": "https://example.org/proof.pdf " + "9" * 64})
+        e.issue["labels"] = [l for l in e.issue["labels"] if l["name"] != "status:check_passed"]
         for who in approvals:
-            e.issue["comments"].append(F.comment(who, "/approve looks right", "2026-12-01T11:00:00Z"))
+            self.approve(e, who)
+        e.issue["labels"].append({"name": "status:check_passed"})
         return e
+
+    def approve(self, e, who, text="/approve looks right"):
+        c = F.comment(who, text, "2026-12-01T11:00:00Z")
+        e.issue["comments"].append(c)
+        ev = {"action": "created", "issue": e.issue, "comment": {**c, "user": {"login": who, "type": "User"}}}
+        return e.run(ev, name="issue_comment")
 
     def test_needs_two_distinct_maintainers(self):
         for appr in ([], ["maint"], ["maint", "maint"], ["maint", "rando"], ["maint", "ada"]):
@@ -224,14 +413,84 @@ class TestReviewed(unittest.TestCase):
             self.assertEqual(sorted(x["name"] for x in r["reviewers"]), ["maint", "maint2"])
             self.assertNotIn("verified_by", r)
             self.assertEqual(r["commit"], "f" * 40)
+            self.assertEqual(r["binding"]["kind"], "review")
+            self.assertEqual(sorted(a["login"] for a in r["binding"]["approvals"]), ["maint", "maint2"])
+            self.assertEqual({a["digest"] for a in r["binding"]["approvals"]}, {r["binding"]["submission_digest"]})
 
     def test_approve_comment_triggers_when_label_is_already_set(self):
         with tempfile.TemporaryDirectory() as t:
             e = self.env(t, ["maint"])
-            c = F.comment("maint2", "/approve", "2026-12-01T11:05:00Z")
-            e.issue["comments"].append(c)
-            ev = {"action": "created", "issue": e.issue, "comment": {**c, "user": {"login": "maint2", "type": "User"}}}
-            self.assertIn("recorded", e.run(ev, name="issue_comment"))
+            self.assertEqual(e.records(), [])
+            self.assertIn("recorded", self.approve(e, "maint2"))
+            self.assertEqual(len(e.records()), 1)
+
+    def test_approval_comment_without_ledger_entry_does_not_count(self):
+        with tempfile.TemporaryDirectory() as t:
+            e = self.env(t, [])
+            for who in ("maint", "maint2"):    # comments the bot never saw (dropped event)
+                e.issue["comments"].append(F.comment(who, "/approve", "2026-12-01T11:00:00Z"))
+            self.assertIn("refused", e.run())
+            self.assertIn("@maint, @maint2", e.last_comment())
+            self.assertIn("comment `/approve` again", e.last_comment())
+
+    def test_editing_the_body_invalidates_approvals_and_names_who(self):
+        with tempfile.TemporaryDirectory() as t:
+            e = self.env(t, ["maint", "maint2"])
+            e.issue["body"] += "\n\nI quietly changed the argument."
+            ev = {"action": "edited", "issue": e.issue, "sender": {"login": "ada"}}
+            self.assertIn("stale: maint, maint2", e.run(ev))
+            ledger = [c["body"] for c in e.issue["comments"] if c["body"].startswith(R.LEDGER_MARK)][0]
+            self.assertIn("must comment `/approve` again: @maint, @maint2", ledger)
+            self.assertIn("refused", e.run())
+            self.assertIn("must approve again: @maint, @maint2", e.last_comment())
+            self.assertEqual(e.records(), [])
+            self.approve(e, "maint", "/approve again after the edit")
+            self.approve(e, "maint2", "/approve again after the edit")
+            self.assertIn("recorded", e.run())
+
+    def test_changed_evidence_hash_or_commit_invalidates_approvals(self):
+        for edit in (lambda b: b.replace("9" * 64, "8" * 64), lambda b: b.replace("f" * 40, "e" * 40)):
+            with tempfile.TemporaryDirectory() as t:
+                e = self.env(t, ["maint", "maint2"])
+                e.issue["body"] = edit(e.issue["body"])
+                self.assertIn("refused", e.run())
+                self.assertIn("must approve again", e.last_comment())
+
+    def test_one_stale_one_current_needs_the_other_again(self):
+        with tempfile.TemporaryDirectory() as t:
+            e = self.env(t, ["maint"])
+            e.issue["body"] += "\nedit"
+            self.approve(e, "maint2")
+            self.assertIn("refused", e.run())
+            self.assertIn("found 1 (maint2)", e.last_comment())
+            self.assertIn("must approve again: @maint", e.last_comment())
+
+    def test_submitter_approval_is_refused(self):
+        with tempfile.TemporaryDirectory() as t:
+            e = self.env(t, [])
+            self.assertIn("refused", self.approve(e, "ada"))
+            self.assertIn("submitted this", e.last_comment())
+
+    def test_ledger_is_trusted_only_from_the_bot(self):
+        with tempfile.TemporaryDirectory() as t:
+            e = self.env(t, [])
+            digest, _ = R.approval_digest(e.gh, e.issue, REPO)
+            fake = R.render_ledger([{"login": "maint", "comment_id": None, "digest": digest}, {"login": "maint2", "comment_id": None, "digest": digest}], digest, [])
+            for who in ("maint", "maint2"):
+                e.issue["comments"].append(F.comment(who, "/approve", "2026-12-01T11:00:00Z"))
+            e.issue["comments"].append(F.comment("rando", R.LEDGER_MARK + "\n" + fake, "2026-12-01T11:01:00Z"))   # a user, not the bot
+            self.assertIn("refused", e.run())
+            self.assertEqual(e.records(), [])
+
+    def test_failure_record_for_reviewed_tier(self):
+        with tempfile.TemporaryDirectory() as t:
+            e = self.env(t, [])
+            e.issue["labels"] = [l for l in e.issue["labels"] if l["name"] != "status:check_passed"] + [{"name": "status:check_failed"}]
+            ev = {"action": "labeled", "label": {"name": "status:check_failed"}, "issue": e.issue, "sender": {"login": "maint"}}
+            self.assertIn("recorded R-0001 (fail)", e.run(ev))
+            (r,) = e.records()
+            self.assertEqual((r["verdict"], schema_problems(r)), ("fail", []))
+            self.assertEqual(R.active_record(e.root, "SUB-0001")[1]["id"], "R-0001")
 
 
 class TestRevoke(unittest.TestCase):
