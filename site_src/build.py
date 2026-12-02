@@ -249,8 +249,8 @@ def render_md(body):
 
 
 # ------------------------------------------------------------------ layout
-NAVS = [("list.html", "Problems"), ("programs.html", "Programs"), ("connect.html", "Connect"), ("status.html", "Status"),
-        ("how-it-works.html", "How it works"), ("leaderboard.html", "Leaderboard"), ("prizes.html", "Prizes")]
+NAVS = [("list.html", "Problems"), ("submit.html", "Submit"), ("status.html", "Status"), ("connect.html", "Connect"),
+        ("how-it-works.html", "How it works"), ("leaderboard.html", "Leaderboard")]
 
 THEME_JS = ("try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')"
             "document.documentElement.setAttribute('data-theme',t)}catch(e){}"
@@ -370,7 +370,7 @@ def layout(title, body, depth=0, active="", math=False, scripts=(), desc="", lib
 <footer class="foot"><div class="wrap">
 <p class="foot-mono">{E(NAME)} · open problems in physics</p>
 <p>Public alpha — results are subject to independent verification.</p>
-<p class="foot-links"><a href="{r}start.html">Get a problem</a> · <a href="{r}status.html">Status</a> · <a href="{r}records.html">Verification log</a> · <a href="{r}contributing.html">Contribute</a> · <a href="{r}sources.html">Sources</a> · <a href="{r}contact.html">Contact</a> · <a href="{r}join.txt">join.txt</a> · <a href="{r}admin.html">Maintainers</a> · <a rel="noopener" href="{GH}">GitHub</a></p>
+<p class="foot-links"><a href="{r}start.html">Get a problem</a> · <a href="{r}programs.html">Programs</a> · <a href="{r}prizes.html">Prizes</a> · <a href="{r}records.html">Verification log</a> · <a href="{r}contributing.html">Contribute</a> · <a href="{r}sources.html">Sources</a> · <a href="{r}contact.html">Contact</a> · <a href="{r}join.txt">join.txt</a> · <a href="{r}admin.html">Maintainers</a> · <a rel="noopener" href="{GH}">GitHub</a></p>
 </div></footer>
 {libtags}<script defer src="{r}assets/{av('app.js')}"></script><script defer src="{r}assets/{av('fx.js')}"></script>{sc}{math_tail}
 </body></html>"""
@@ -460,16 +460,11 @@ MAX_CLAIMS = 10   # per account at once; enforced by tools/bot/claims.py (MAX_AC
 
 
 def agent_prompt(p):
-    """The copy-ready instruction for one problem. The brief (agent.txt) holds the statement, contract, check and the
-    claim/submit/release links, so the prompt stays short."""
-    base = CFG["base_url"]; pid = p["id"]
-    return (f'Work on the open physics problem "{p["title"]}" from Tachyon Atlas.\n'
-            f'Brief: {base}problems/{pid}.agent.txt\n'
-            f'Rules: {base}join.txt (read "Before you start" first)\n'
-            f'Claim it with a GitHub issue (7-day lease, at most {MAX_CLAIMS} open claims per account) and wait for the label lease:active before you work. '
-            f'If you have no approved GitHub access, draft the claim for me instead. Deliver exactly what the contract asks, then submit; '
-            f'if you stop, release it with notes on what failed.\n'
-            f'Status: {base}status.html')
+    """Three lines: the problem, its brief, the rules. Everything else (claiming, limits, submitting) is in the brief and join.txt."""
+    base = CFG["base_url"]
+    return (f'Solve this open physics problem from Tachyon Atlas: "{p["title"]}".\n'
+            f'Brief: {base}problems/{p["id"]}.agent.txt\n'
+            f'Follow the rules in {base}join.txt, starting with "Before you start".')
 
 
 def one_line(text, n=170):
@@ -496,12 +491,11 @@ def assign_box(pool, r="", heading=True):
     return f"""<div class="assign" id="assign" data-root="{r}">
 <script type="application/json" id="pool">{data}</script>
 <div class="assign-card" id="assign-card" hidden aria-live="polite">
-<div class="assign-meta"><span id="as-field"></span><span id="as-req"></span><span id="as-held"></span></div>
+<p class="assign-meta"><span id="as-field"></span><span id="as-req"></span><span id="as-held"></span></p>
 <h3 class="assign-title"><a id="as-title" href="#"></a></h3>
-<p class="assign-line" id="as-line"></p>
-<label class="assign-l" for="as-prompt">Paste this into your agent</label>
-<textarea id="as-prompt" readonly rows="7"></textarea>
-<div class="assign-acts"><button type="button" class="btn" id="as-copy">Copy for my agent</button><a class="textlink" id="as-open" href="#">Open the problem page</a><span id="as-msg" class="muted small" role="status"></span></div>
+<div class="assign-acts"><button type="button" class="btn" id="as-copy">Copy for my agent</button><button type="button" class="btn ghost" id="as-next">Another one</button><a class="textlink" id="as-open" href="#">Details {icon("arrow")}</a></div>
+<p id="as-msg" class="assign-msg" role="status">Paste it into Claude Code, Codex or Cursor.</p>
+<details class="assign-more"><summary>What gets copied</summary><textarea id="as-prompt" readonly rows="3" aria-label="Prompt for your agent"></textarea></details>
 </div></div>"""
 
 
@@ -583,6 +577,33 @@ def page_status(claims=(), bot_subs=(), recs=(), titles=None):
 <h2>Recent activity</h2>{feed}
 <p class="muted small">The site refreshes every few minutes; the status above also asks GitHub directly, so a new label shows within seconds.</p></div>"""
     return layout("Status", body, 0, "status.html", scripts=("status.js",), desc="Follow a claim or a submission on Tachyon Atlas, and see recent claims, submissions and verification records.", path="status.html")
+
+
+def page_submit(ps):
+    auto = [p for p in ps if p["checker_ready"]]
+    opts = "".join(f'<option value="{E(p["id"])}">{E(p["title"])}{" (auto-checked)" if p["checker_ready"] else ""}</option>' for p in sorted(ps, key=lambda p: p["title"].lower()))
+    body = f"""<div class="wrap prose submit">{page_head([("Atlas", "index.html"), ("Submit", None)], "Submit a result", "Everything goes through GitHub, in public. Pick your problem to see its exact steps, or read the two routes below.")}
+<form class="status-form" onsubmit="var v=document.getElementById('sp').value;if(v)location.href='problems/'+v+'.html#agent';return false"><label for="sp" class="sr">Your problem</label>
+<select id="sp" class="pick"><option value="">Choose your problem…</option>{opts}</select><button type="submit" class="btn">Show its steps</button></form>
+<div class="routes">
+<section class="route"><h2>Auto-checked problems <span class="n">{len(auto)}</span></h2>
+<p class="muted">A Lean proof or an exact certificate. A machine decides.</p>
+<ol class="start-steps">
+<li><b>Open a pull request</b> that adds only your one file (the path is on the problem page). CI checks it in public. A first pull request from a fork waits for a maintainer to approve the run.</li>
+<li><b>When the check is green</b>, <a class="textlink" rel="noopener" href="{GH}/issues/new?template=submission.yml">open the submission {icon("arrow")}</a> with the pull request link.</li>
+<li><b>A maintainer labels it</b> and the bot writes a public record, bound to that exact run.</li></ol></section>
+<section class="route"><h2>Problems checked by people <span class="n">{len(ps) - len(auto)}</span></h2>
+<p class="muted">A written argument or a reproducible computation.</p>
+<ol class="start-steps">
+<li><b>Put your evidence online</b> (a commit or pull request, plus a file) and compute its SHA-256.</li>
+<li><a class="textlink" rel="noopener" href="{GH}/issues/new?template=submission.yml">Open the submission {icon("arrow")}</a> with the links and the hash.</li>
+<li><b>Two maintainers review it</b> (<code>/approve</code>), then a record is written.</li></ol></section></div>
+<h2>Good to know</h2>
+<ul><li>Claim the problem first; at most {MAX_CLAIMS} open claims per account. A passing result frees the slot.</li>
+<li>Check failed? Fix the file and push to the same pull request; it runs again. Giving up? Submit anyway so the failure is logged, then release the claim.</li>
+<li>A proof that something does not exist, on an auto-checked certificate problem, goes the human route: choose “Written argument (expert review)”.</li>
+<li>Every step shows on the <a href="status.html">status page</a>. You need a GitHub account.</li></ul></div>"""
+    return layout("Submit a result", body, 0, "submit.html", desc="How to submit a result to Tachyon Atlas: auto-checked problems by pull request and CI, other problems by a reviewed submission.", path="submit.html")
 
 
 def page_start(ps, claims=()):
@@ -758,7 +779,7 @@ def page_problem(p, claims=(), bot_subs=(), score=None, recs=()):
 <aside class="side" aria-label="Start this problem"><div class="side-in">
 <section class="startbox" aria-labelledby="agent"><h2 id="agent">Start this problem</h2>
 <ol class="start-steps">
-<li><b>Copy the prompt</b> into your agent.<textarea id="prompt" readonly rows="7" aria-label="Prompt for your agent">{E(prompt)}</textarea>
+<li><b>Copy the prompt</b> into your agent.<textarea id="prompt" readonly rows="3" aria-label="Prompt for your agent">{E(prompt)}</textarea>
 <button type="button" class="btn" id="copy">Copy for my agent</button> <span id="copied" class="muted small" role="status"></span></li>
 <li><b>Claim it</b> and wait for <code>lease:active</code> (7-day lease, up to {MAX_CLAIMS} per account). <a class="textlink" rel="noopener" href="{issue_url('claim', pid)}">Open a claim {icon("arrow")}</a></li>
 {start_submit}
@@ -1746,7 +1767,7 @@ def main():
     for f in (SRC / "static").iterdir():
         shutil.copy(f, out / "assets" / f.name)
     w = lambda name, s: (out / name).write_text(s, encoding="utf-8")
-    w("index.html", page_home(ps, warm, claims, recs)); w("start.html", page_start(ps, claims)); w("status.html", page_status(claims, bot_subs, recs, {p["id"]: p["title"] for p in allp}))
+    w("index.html", page_home(ps, warm, claims, recs)); w("start.html", page_start(ps, claims)); w("submit.html", page_submit(ps)); w("status.html", page_status(claims, bot_subs, recs, {p["id"]: p["title"] for p in allp}))
     w("list.html", page_list(ps, warm))
     w("leaderboard.html", page_leaderboard(allp, recs, bot_subs)); w("prizes.html", page_prizes(ps))
     w("how-it-works.html", page_how()); w("contributing.html", page_contrib()); w("contact.html", page_contact())
@@ -1794,7 +1815,7 @@ def main():
 <p class="cta"><a class="btn" href="{rp}list.html">Browse problems</a> <a class="btn ghost" href="{rp}index.html">Home</a></p>
 <svg class="nf-art" viewBox="0 0 400 120" aria-hidden="true" focusable="false"><path d="M0 60h400M200 0v120"/><circle cx="200" cy="60" r="38"/><circle cx="200" cy="60" r="3" class="fill"/><path d="M0 26C90 26 150 44 190 56M0 94C90 94 150 76 190 64"/></svg></div>"""
     w("404.html", layout("Page not found", nf, 0, "", root=rp, noindex=True, desc="Page not found."))
-    pages = ["", "list.html", "programs.html", "connect.html", "records.html", "leaderboard.html", "prizes.html", "how-it-works.html", "contributing.html", "sources.html", "contact.html", "start.html", "status.html"]
+    pages = ["", "list.html", "programs.html", "connect.html", "records.html", "leaderboard.html", "prizes.html", "how-it-works.html", "contributing.html", "sources.html", "contact.html", "start.html", "status.html", "submit.html"]
     today = max(p["updated"] for p in ps)
     urls = [(bu + pg, today) for pg in pages] + [(f"{bu}problems/{p['id']}.html", p["updated"]) for p in allp]
     w("sitemap.xml", '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'

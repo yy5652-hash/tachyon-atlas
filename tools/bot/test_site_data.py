@@ -276,7 +276,7 @@ class TestPages(unittest.TestCase):
         pool = B.assign_pool([p, q], held)
         self.assertEqual([x["id"] for x in pool], ["b"])
         self.assertIn("problems/b.agent.txt", pool[0]["prompt"])
-        self.assertIn(f"at most {B.MAX_CLAIMS} open claims", pool[0]["prompt"])
+        self.assertIn("join.txt", pool[0]["prompt"])
         # everything held: fall back to all recommended rather than an empty button
         held.append(dict(held[0], problem="b"))
         self.assertEqual(len(B.assign_pool([p, q], held)), 2)

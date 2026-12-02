@@ -21,16 +21,15 @@
     last=i;try{sessionStorage.setItem('ta_last',String(i))}catch(e){}
     var p=pool[i],url=root+'problems/'+p.id+'.html';
     $('as-field').textContent=p.field;
-    $('as-req').textContent=p.ready?'Automatic check':p.req;
-    $('as-held').textContent=p.held?(p.held+(p.held===1?' person':' people')+' on it at last update'):'Unclaimed at last update';
+    $('as-req').textContent=p.ready?'Auto-checked':p.req;
+    $('as-held').textContent=p.held?(p.held+' on it'):'Unclaimed';
     $('as-title').textContent=p.title;$('as-title').href=url;$('as-open').href=url;
-    $('as-line').textContent=p.line;
-    $('as-prompt').value=p.prompt;$('as-msg').textContent='';
+    $('as-prompt').value=p.prompt;$('as-msg').textContent='Paste it into Claude Code, Codex or Cursor.';
     card.hidden=false;
-    if(go)go.textContent='Give me another';
   }
   if(go)go.addEventListener('click',function(){pick();card.scrollIntoView({block:'nearest',behavior:'smooth'});});
-  $('as-copy').addEventListener('click',function(){var t=$('as-prompt');t.select();copyText(t.value,function(ok){$('as-msg').textContent=ok?'Copied. Paste it into your agent.':'Copy did not work here: the text is selected, press Ctrl+C or Cmd+C.';});});
+  $('as-next').addEventListener('click',function(){pick();});
+  $('as-copy').addEventListener('click',function(){var t=$('as-prompt');t.select();copyText(t.value,function(ok){$('as-msg').textContent=ok?'Copied. Now paste it into your agent.':'Copy did not work here: the text is selected, press Ctrl+C or Cmd+C.';});});
   var q=null;try{q=new URLSearchParams(location.search).get('id')}catch(e){}
   if(q||document.body.querySelector('.start'))pick(q);
 })();
