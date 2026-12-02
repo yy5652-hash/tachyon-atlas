@@ -150,9 +150,9 @@
   try{new MutationObserver(function(){draw(T);}).observe(root,{attributes:true,attributeFilter:['data-theme','class']});}catch(e){}
   try{var mq=matchMedia('(prefers-color-scheme:dark)');(mq.addEventListener?mq.addEventListener('change',function(){draw(T);}):mq.addListener&&mq.addListener(function(){draw(T);}));}catch(e){}
 
-  /* ---- intro (v7): fly-in, aperture zoom, hard cut. ~2.2 s then text 0.4 s; once per session ---- */
+  /* ---- intro (v7): fly-in, aperture zoom, hard cut. Scene time 2.2 s played at SPEED (about 0.9 s real), then text; once per session ---- */
   var qs=location.search,forceI=/[?&]intro=1/.test(qs),tm=/[?&]introT=([0-9.]+)/.exec(qs),FIX=tm?parseFloat(tm[1]):null;
-  var CUT=2.2,introOn=root.classList.contains('intro')&&!reduce&&window.gsap&&(performance.now()<1800||FIX!==null)&&scrollY<40;
+  var CUT=2.2,SPEED=2.4,introOn=root.classList.contains('intro')&&!reduce&&window.gsap&&(performance.now()<1800||FIX!==null)&&scrollY<40;
   if(root.classList.contains('intro')&&!introOn)root.classList.remove('intro');
   if(!introOn){T=1;size();}
   else{
@@ -270,12 +270,12 @@
       var t0=null;
       (function loop(now){
         if(gone)return;if(t0===null)t0=now;
-        var t=(now-t0)/1000;
+        var t=(now-t0)/1000*SPEED;
         if(t>=CUT){end(false);return;}
         try{frame(t);}catch(e){end(true);return;}
         requestAnimationFrame(loop);
       })(performance.now());
-      setTimeout(function(){end(false);},2600);
+      setTimeout(function(){end(false);},1300);
     }
   }
 

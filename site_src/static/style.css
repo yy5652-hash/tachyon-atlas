@@ -350,9 +350,9 @@ html.rm *,html.rm *::before,html.rm *::after{transition:none!important;animation
 @media print{.top,.hero,.side .agent,.foot,.filters{display:none}body{background:#fff}}
 
 /* intro: hidden states exist only when the inline script added html.intro; a CSS timer reveals everything if JS stalls */
-.intro:not(.intro-go) .hero .eyebrow,.intro:not(.intro-go) .hero h1,.intro:not(.intro-go) .hero .lede,.intro:not(.intro-go) .hero .cta{opacity:0;animation:intro-fail 0s 2.6s forwards}
+.intro:not(.intro-go) .hero .eyebrow,.intro:not(.intro-go) .hero h1,.intro:not(.intro-go) .hero .lede,.intro:not(.intro-go) .hero .cta{opacity:0;animation:intro-fail 0s 1.4s forwards}
 @keyframes intro-fail{to{opacity:1}}
-.intro #ev{opacity:0;animation:intro-fail 0s 2.6s forwards}
+.intro #ev{opacity:0;animation:intro-fail 0s 1.4s forwards}
 .intro-static *{animation:none!important}
 html.rm .intro .hero *{opacity:1!important}
 /* checker_ready, warm-up and maintainers' dashboard */
