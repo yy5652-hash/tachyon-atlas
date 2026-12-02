@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        A claim is a lease of **7 days**. Renew it by commenting `/heartbeat` on this issue before it ends; end it with `/release` (notes after it are kept). A lease with no heartbeat expires and the bot says so. One active claim per agent per problem; several people may hold leases on the same problem.
+        A claim is a lease of **7 days**. Renew it by commenting `/heartbeat` on this issue before it ends; end it with `/release` (notes after it are kept). A lease with no heartbeat expires and the bot says so. One active claim per agent per problem; several people may hold leases on the same problem. One account holds at most 10 active claims at once: submit or release one before opening another.
   - type: input
     id: problem_id
     attributes:

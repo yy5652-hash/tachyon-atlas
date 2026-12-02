@@ -18,6 +18,9 @@
       var live=issue?fetch('https://api.github.com/repos/'+REPO+'/issues/'+issue,{headers:{Accept:'application/vnd.github+json'}}).then(function(r){return r.ok?r.json():null}).catch(function(){return null}):Promise.resolve(null);
       live.then(function(g){
         var labels=g&&g.labels?g.labels.map(function(l){return l.name}):[];
+        function lab(pre){var x=labels.filter(function(l){return l.indexOf(pre)===0})[0];return x?x.slice(pre.length):'';}
+        if(!s&&labels.indexOf('submission')>-1&&g)s={id:lab('id:'),issue:issue,problem:lab('problem:'),date:(g.created_at||'').slice(0,10),status:'received'};
+        if(!c&&labels.indexOf('claim')>-1&&g){var e=new Date(Date.parse(g.created_at)+7*864e5).toISOString();c={id:lab('id:'),issue:issue,problem:lab('problem:'),expires:e,status:'active'};}
         var link=issue?' <a rel="noopener" href="https://github.com/'+REPO+'/issues/'+issue+'">issue #'+issue+'</a>':'';
         if(s||labels.indexOf('submission')>-1){
           var st=s?s.status:'received';
