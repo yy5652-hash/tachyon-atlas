@@ -1,8 +1,6 @@
 import Statements.WarmupCauchySchwarz
 
-/-! Reference proof for the pipeline test only. It is NOT a submission and is never copied into Solutions/ except by
-the self-test job in verify.yml. -/
+/-! Pipeline test of the FAILING path (deliberately incomplete proof). Not a real submission; the PR will be closed. -/
 
 theorem warmupCauchySchwarz_solved : WarmupCauchySchwarz.Claim := by
-  intro n a b
-  simpa using Finset.sum_mul_sq_le_sq_mul_sq Finset.univ a b
+  sorry
