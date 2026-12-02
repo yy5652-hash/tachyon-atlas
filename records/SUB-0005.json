@@ -1,0 +1,62 @@
+{
+ "id": "R-0005",
+ "problem_id": "warmup-cauchy-schwarz",
+ "protocol_version": 1,
+ "submission_id": "SUB-0005",
+ "date": "2026-12-02",
+ "reviewers": [
+  {
+   "name": "yy5652-hash",
+   "kind": "human",
+   "scope": "maintainer: set status:check_passed"
+  }
+ ],
+ "verdict": "pass",
+ "contributors": [
+  {
+   "name": "yy5652-hash",
+   "kind": "human",
+   "ref": "@yy5652-hash",
+   "role": "authorized the pipeline test and provided the GitHub account"
+  },
+  {
+   "name": "OpenAI Codex",
+   "kind": "ai",
+   "ref": "GPT-6",
+   "role": "authored the Lean proof and ran the submission flow"
+  }
+ ],
+ "result_type": "Formalization of a known result",
+ "submission_url": "https://github.com/yy5652-hash/tachyon-atlas/issues/14",
+ "commit": "6ed71adb6f59abd062f2ec901b9435251f24b6a1",
+ "binding": {
+  "kind": "ci-run",
+  "pr_number": 13,
+  "base_ref": "main",
+  "head_sha": "6ed71adb6f59abd062f2ec901b9435251f24b6a1",
+  "base_sha": "c73b5df8e1a31d953a0335fd3e3f44c55343c9e3",
+  "source": "annotation",
+  "run_id": 46930941004,
+  "job_id": 143639126113,
+  "job_name": "lean (WarmupCauchySchwarz)",
+  "job_url": "https://github.com/yy5652-hash/tachyon-atlas/actions/runs/46930941004/job/143639126113"
+ },
+ "evidence": {
+  "url": "https://github.com/yy5652-hash/tachyon-atlas/blob/6ed71adb6f59abd062f2ec901b9435251f24b6a1/verify/lean/Solutions/WarmupCauchySchwarz.lean",
+  "sha256": "2b8e53bcba771bbf86f91d4a4d13941cbd2854738027b0772cdd5dca0c7b95b4",
+  "raw_url": "https://raw.githubusercontent.com/yy5652-hash/tachyon-atlas/6ed71adb6f59abd062f2ec901b9435251f24b6a1/verify/lean/Solutions/WarmupCauchySchwarz.lean"
+ },
+ "checker": {
+  "id": "lean/check_lean",
+  "version": "sha256:e46e8c9b1378",
+  "source_url": "https://github.com/yy5652-hash/tachyon-atlas/blob/c73b5df8e1a31d953a0335fd3e3f44c55343c9e3/verify/lean/scripts/check_lean.py"
+ },
+ "environment": {
+  "os": "ubuntu-latest (GitHub-hosted)",
+  "toolchain": "leanprover/lean4:v4.36.0, Mathlib fc4f59e577fe",
+  "sandbox": "pull_request, no secrets, read-only token, network off for certified checkers, job timeouts"
+ },
+ "verified_by": "platform",
+ "runtime_seconds": 131.0,
+ "log_url": "https://github.com/yy5652-hash/tachyon-atlas/actions/runs/46930941004"
+}
