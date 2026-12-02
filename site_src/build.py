@@ -22,6 +22,8 @@ SRC = Path(__file__).resolve().parent
 CFG = json.loads((SRC / "config.json").read_text(encoding="utf-8"))
 # A mirror (e.g. our own server) builds with its own public address; GitHub Pages uses config.json.
 import os
+# The canonical address (link rel=canonical, og:url) is config.json base_url, unless TA_CANONICAL says otherwise.
+CANON = (os.environ.get("TA_CANONICAL") or CFG["base_url"]).rstrip("/") + "/"
 if os.environ.get("TA_BASE_URL"):
     CFG["base_url"] = os.environ["TA_BASE_URL"].rstrip("/") + "/"
 NAME = CFG["site_name"]
@@ -323,8 +325,8 @@ def layout(title, body, depth=0, active="", math=False, scripts=(), desc="", lib
     seo = ""
     if bu and not noindex:
         pg = path if path is not None else ("" if active == "index.html" else active)
-        cu = E(bu + pg)
-        img = E(bu + "assets/og-image.png")
+        cu = E(CANON + pg)
+        img = E(CANON + "assets/og-image.png")
         seo = (f'<link rel="canonical" href="{cu}"><meta property="og:type" content="website">'
                f'<meta property="og:site_name" content="{E(NAME)}"><meta property="og:title" content="{E(full_title)}">'
                f'<meta property="og:description" content="{d}"><meta property="og:url" content="{cu}">'

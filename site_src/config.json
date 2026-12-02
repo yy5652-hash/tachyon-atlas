@@ -1,7 +1,7 @@
 {
   "site_name": "Tachyon Atlas",
   "tagline": "Open problems in physics, each with a stated way to check a result.",
-  "base_url": "https://yy5652-hash.github.io/tachyon-atlas/",
+  "base_url": "https://tachyonatlas.com/",
   "raw_base": "https://raw.githubusercontent.com/yy5652-hash/tachyon-atlas/main/problems/",
   "katex_version": "0.16.9",
   "site_name_zh": "快子图谱",

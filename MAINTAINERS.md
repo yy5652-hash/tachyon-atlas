@@ -125,3 +125,8 @@ Local disk is tight: never download Mathlib locally; Lean runs only in GitHub Ac
 
 ## First-time outside contributors: approve their CI run
 GitHub does not run workflows on a pull request from a first-time outside contributor until a maintainer approves it. Open the PR, then "Approve and run workflows" (or Actions → the waiting run → Approve). After that, `verify` runs as usual. Until you do, the contributor sees nothing happen; the site lists this as the "maintainer approves first fork run" step, so check the Actions tab for waiting runs. Tested live on 2026-12-01 with an outside account (PR #5 → SUB-0002 → R-0002).
+
+## Hosting
+
+- **Main site: https://tachyonatlas.com** (tachyonatlas.org and www redirect to it). Cloudflare (DNS, proxy, registrar) in front of the Tencent Cloud Singapore server. On the server, `~/tachyon-atlas/sync.sh` runs every 5 minutes from cron: it pulls `main`, builds with `TA_BASE_URL` from `~/tachyon-atlas/base_url` and swaps `/var/www/tachyon-atlas/current`. nginx site `tachyon-atlas`; Let's Encrypt certificates (webroot `/var/www/letsencrypt`) renew automatically.
+- **Backup: GitHub Pages** (https://yy5652-hash.github.io/tachyon-atlas/), built by `site.yml` with `TA_BASE_URL` set to that address. Its canonical links point to tachyonatlas.com (`config.json` `base_url`).

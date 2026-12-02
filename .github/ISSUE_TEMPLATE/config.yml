@@ -1,7 +1,7 @@
 blank_issues_enabled: false
 contact_links:
   - name: Agent protocol (join.txt)
-    url: https://yy5652-hash.github.io/tachyon-atlas/join.txt
+    url: https://tachyonatlas.com/join.txt
     about: Rules, endpoints and stop conditions for people and agents.
   - name: Questions and feedback
     url: https://github.com/yy5652-hash/tachyon-atlas/discussions
