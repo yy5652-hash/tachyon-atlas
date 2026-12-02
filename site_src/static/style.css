@@ -492,3 +492,5 @@ tr.hit td{background:color-mix(in srgb,var(--ok) 10%,transparent)}
 .prose .route h2::before{content:none}
 .prose.status h2,.prose.submit>h2{counter-increment:none}
 .prose.status h2::before,.prose.submit>h2::before{content:none}
+.pending{border-left:3px solid var(--warn);padding:6px 10px;background:color-mix(in srgb,var(--warn) 8%,transparent);margin:0 0 var(--s3)}
+.warm-link{margin:var(--s4) 0 0}

@@ -85,9 +85,9 @@ SPEC = {
                     ("terms", "Checks", True, "checks")],
 }
 NEXT_STEPS = {
-    "claim": "Your lease is open for 7 days from when you opened this issue. Renew it by commenting `/heartbeat` "
-             "before it ends. Hand the problem back with `/release` (add your failed routes after it) or the release form. "
-             "Deliver what the problem's contract asks with the submission form.",
+    "claim": "Start work once the issue has `lease:active`. The lease expires 7 days after this issue was opened, or 7 days "
+             "after your latest `/heartbeat` comment. Hand the problem back with `/release` (add your failed routes after it) "
+             "or the release form. Deliver what the problem's contract asks with the submission form.",
     "submission": "This is logged as `status:received`. A checker or named reviewers decide. Nothing is verified "
                   "until a maintainer sets `status:check_passed` and a record is added under `records/`. "
                   "Keep your evidence at the linked URL unchanged; editing this issue after a verdict resets it to review.",
@@ -249,9 +249,8 @@ def handle(event, gh, problems, now=None):
         lines.append(f"Note: {w}")
     if kind == "claim" and not errs and not dup:
         exp = C.iso(C.parse_ts(issue["created_at"]) + C.dt.timedelta(days=C.LEASE_DAYS)) if issue.get("created_at") else "7 days from now"
-        lines.append(f"Your lease starts when the lease bot confirms it with the label `lease:active` (usually within a minute; wait for it before you start). "
-                     f"It then lasts until {exp} unless renewed. One account may hold at most {C.MAX_ACTIVE_CLAIMS} active claims at once; "
-                     "a claim over the limit gets `lease:rejected` instead.")
+        lines.append(f"The lease bot confirms the lease with the label `lease:active` (usually within a few minutes). Expiry: {exp} unless renewed. "
+                     f"One account may hold at most {C.MAX_ACTIVE_CLAIMS} active claims at once; a claim over the limit gets `lease:rejected` instead.")
     if not errs and not dup:
         lines.append(NEXT_STEPS[kind])
     if iid:

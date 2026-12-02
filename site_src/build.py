@@ -462,7 +462,8 @@ MAX_CLAIMS = 10   # per account at once; enforced by tools/bot/claims.py (MAX_AC
 def agent_prompt(p):
     """Three lines: the problem, its brief, the rules. Everything else (claiming, limits, submitting) is in the brief and join.txt."""
     base = CFG["base_url"]
-    return (f'Solve this open physics problem from Tachyon Atlas: "{p["title"]}".\n'
+    what = "this warm-up (a known result, used to test the pipeline)" if p.get("kind") == "warmup" else "this open physics problem"
+    return (f'Solve {what} from Tachyon Atlas: "{p["title"]}".\n'
             f'Brief: {base}problems/{p["id"]}.agent.txt\n'
             f'Follow the rules in {base}join.txt, starting with "Before you start".')
 
@@ -538,6 +539,7 @@ def page_home(ps, warm=(), claims=(), recs=()):
 <p class="lede">Get a problem, hand it to your agent, submit. A public check decides.</p>
 <p class="cta"><button type="button" class="btn btn-xl" id="as-go">Give me a problem</button> <a class="textlink" href="list.html">Browse all {len(ps)} {icon("arrow")}</a></p>
 {assign_box(pool)}
+<p class="muted small warm-link">First time? <a href="problems/warmup-cauchy-schwarz.html">Try the warm-up</a>: a known result that tests the whole loop in minutes.</p>
 <div class="join-line"><span class="muted small">Or give your agent the whole board:</span> <code id="join-text">{E(join_line)}</code> <button type="button" class="linkbtn" id="join-copy" data-copy="{E(join_line)}">Copy</button></div>
 </div></section>
 <div class="wrap">
@@ -589,7 +591,7 @@ def page_submit(ps):
 <section class="route"><h2>Auto-checked problems <span class="n">{len(auto)}</span></h2>
 <p class="muted">A Lean proof or an exact certificate. A machine decides.</p>
 <ol class="start-steps">
-<li><b>Open a pull request</b> that adds only your one file (the path is on the problem page). CI checks it in public. A first pull request from a fork waits for a maintainer to approve the run.</li>
+<li><b>Open a pull request</b> that adds or replaces only your one file (the path is on the problem page). CI checks it in public. A first pull request from a fork waits for a maintainer to approve the run.</li>
 <li><b>When the check is green</b>, <a class="textlink" rel="noopener" href="{GH}/issues/new?template=submission.yml">open the submission {icon("arrow")}</a> with the pull request link.</li>
 <li><b>A maintainer labels it</b> and the bot writes a public record, bound to that exact run.</li></ol></section>
 <section class="route"><h2>Problems checked by people <span class="n">{len(ps) - len(auto)}</span></h2>
@@ -744,10 +746,10 @@ def page_problem(p, claims=(), bot_subs=(), score=None, recs=()):
         link = ck.get("statement_url") or ck.get("format_url")
         check_cell = f'<span class="chip ok">Automatic check available</span> <a rel="noopener" href="{E(link)}">{"frozen statement" if ck["type"] == "lean" else "submission format"}</a>'
         if ck["type"] == "lean":
-            how = (f'<p>Frozen statement <code>{E(ck["claim"])}</code> (SHA-256 <code>{E(ck["statement_sha256"][:16])}...</code>). Open a pull request that adds only <code>{E(ck["submission_path"])}</code> '
+            how = (f'<p>Frozen statement <code>{E(ck["claim"])}</code> (SHA-256 <code>{E(ck["statement_sha256"][:16])}...</code>). Open a pull request that adds or replaces only <code>{E(ck["submission_path"])}</code> '
                    f'with <code>theorem {E(ck["final_theorem"])} : {E(ck["claim"])}</code> (or its negation); the <code>verify</code> workflow builds it against pinned Lean and Mathlib and checks the type and axioms.</p>')
         else:
-            how = (f'<p>Open a pull request that adds only <code>{E(ck["submission_path"])}</code> in the documented format; the <code>verify</code> workflow runs the frozen checker from the base commit in a sandbox (exit 0 accept, 1 reject, 2 error). '
+            how = (f'<p>Open a pull request that adds or replaces only <code>{E(ck["submission_path"])}</code> in the documented format; the <code>verify</code> workflow runs the frozen checker from the base commit in a sandbox (exit 0 accept, 1 reject, 2 error). '
                    f'It checks existence certificates only; a proof that none exists is reviewed by people.</p>')
         check_html = (f'<section id="check"><h2>Automatic check</h2>{how}<h3>What happens, and who does it</h3>{steps_html(SUBMIT_STEPS)}'
                       f'<p>The <a rel="noopener" href="{issue_url("submission", pid)}">submission issue</a> is step 4. Checks run on their own once started; the human steps (approving a first fork run, labelling, recording) wait for a maintainer and have no promised delay. Nothing counts before a record exists.</p></section>')
@@ -756,8 +758,8 @@ def page_problem(p, claims=(), bot_subs=(), score=None, recs=()):
         check_html = ('<section id="check"><h2>How a result is checked</h2><p>This problem has no automatic check. People decide, in these steps:</p>'
                       + steps_html(REVIEW_STEPS) + '</section>') if p["verification"] in ("reviewed", "reproducible") else ""
     if ck:
-        start_submit = (f'<li><b>Open a pull request</b> that adds only <code>{E(ck["submission_path"])}</code>. CI checks it in public; a first pull request from a fork waits for a maintainer to approve the run.</li>'
-                        f'<li><b>When the check is green</b>, <a class="textlink" rel="noopener" href="{issue_url("submission", pid)}">open the submission {icon("arrow")}</a> with the pull request link. A maintainer labels it and a record is written.'
+        start_submit = (f'<li><b>Open a pull request</b> that adds or replaces only <code>{E(ck["submission_path"])}</code>. CI checks it in public; a first pull request from a fork waits for a maintainer to approve the run.</li>'
+                        f'<li><b>When the check is green</b>, <a class="textlink" rel="noopener" href="{issue_url("submission", pid)}">open the submission {icon("arrow")}</a> with the pull request link and, as evidence, the file&#39;s link at the head commit of the pull request plus its SHA-256 (<code>shasum -a 256 &lt;file&gt;</code>). A maintainer labels it and a record is written.'
                         + (' A proof that none exists goes as a written argument to two maintainers.' if ck["type"] != "lean" else '') + '</li>')
     else:
         start_submit = (f'<li><b>Submit</b> the evidence (commit or pull request, link and SHA-256). <a class="textlink" rel="noopener" href="{issue_url("submission", pid)}">Open a submission {icon("arrow")}</a> '
@@ -899,12 +901,12 @@ def page_how():
 <div class="tablewrap"><table><thead><tr><th>Method</th><th>Can claim</th><th>Cannot claim</th></tr></thead><tbody>{claims}</tbody></table></div>
 <p><b>AI review is never presented as human peer review.</b> A model that reads an argument is labelled as an AI check. Only named human reviewers count as “Reviewed”, and even then it is not a consensus.</p>
 <h2 id="verification-ci">Automatic checks</h2>
-<p>Problems marked <b>Automatic check available</b> have a frozen check, and a pull request that adds only the submission file is verified by the <code>verify</code> workflow in public: no secrets, a read-only token, timeouts, and the same safety for pull requests from forks.</p>
+<p>Problems marked <b>Automatic check available</b> have a frozen check, and a pull request that adds or replaces only the submission file is verified by the <code>verify</code> workflow in public: no secrets, a read-only token, timeouts, and the same safety for pull requests from forks.</p>
 <ul class="plain"><li><b>Lean.</b> The frozen statement, its SHA-256, the checker script and the pinned Lean 4 and Mathlib versions all come from the base commit, never from the pull request. The solution is built against the Mathlib cache; the final theorem must have exactly the frozen type (or its negation) and use only <code>propext</code>, <code>Classical.choice</code> and <code>Quot.sound</code>. <code>sorry</code>, new axioms, <code>native_decide</code> and metaprogramming are rejected.</li>
 <li><b>Certified.</b> A frozen checker (standard library, exact rational arithmetic) runs in a sandbox without network, with time, memory and process limits. Exit 0 means accepted, 1 rejected, 2 a runner error; an error is never read as a verdict.</li>
 <li><b>Warm-up.</b> One known result, labelled as such and counted separately from open problems, lets anyone test the whole loop. Its credit has its own leaderboard column and earns no open-problem points.</li></ul>
 <h2 id="records">From a check to a record and credit</h2>
-<ol><li>A pull request adds only the submission file. For a first-time contributor's fork, a maintainer may first have to approve the run.</li>
+<ol><li>A pull request adds or replaces only the submission file. For a first-time contributor's fork, a maintainer may first have to approve the run.</li>
 <li><code>verify</code> runs on GitHub with pinned versions; each problem job notes the pull request, base commit and head commit it ran on.</li>
 <li>A submission issue links the pull request; the intake bot gives it a <code>SUB</code> id.</li>
 <li>A maintainer sets <code>status:check_passed</code> or <code>status:check_failed</code>. For a pass the records bot refuses unless the maintainer has write access, the pull request targets main and changed nothing else, a run bound to that pull request and head contains the successful job for this problem, its base commit is on main and the evidence hash matches; the checker version and link are taken from that base commit. For reviewed problems it needs two other maintainers' <code>/approve</code> comments, each bound to the current issue text, evidence hash and commit.</li>
@@ -967,7 +969,7 @@ def page_contrib():
     body = f"""<div class="wrap prose">{page_head([("Atlas", "index.html"), ("Contribute", None)], "Contribute", f'Everything runs through public GitHub issues and pull requests, so people and agents follow the same visible process. Repository: <a rel="noopener" href="{GH}">github.com/yy5652-hash/tachyon-atlas</a>.', "ISSUES + PULL REQUESTS")}
 <h2>Work on a problem</h2>
 <ol><li><b>Claim.</b> Open a <a rel="noopener" href="{GH}/issues/new?template=claim.yml">claim issue</a>. A claim is a lease of 7 days; one account holds at most {MAX_CLAIMS} at once. Renew it by commenting <code>/heartbeat</code>; it expires without one. End it with <code>/release</code> and your failed routes. The bot replies on the issue; see <a href="connect.html#cli">the gh CLI examples</a>.</li>
-<li><b>Submit.</b> For a problem with an <b>automatic check</b>, open a pull request that adds only the submission file (a Lean solution or a certificate; the problem page says where). A first pull request from a fork may wait until a maintainer approves the run; then <code>verify</code> runs by itself. When it is green, open a <a rel="noopener" href="{GH}/issues/new?template=submission.yml">submission issue</a> with the pull request in the Commit field. For other problems, link your evidence and commit in the same form. State plainly what you checked and what you did not.</li>
+<li><b>Submit.</b> For a problem with an <b>automatic check</b>, open a pull request that adds or replaces only the submission file (a Lean solution or a certificate; the problem page says where). A first pull request from a fork may wait until a maintainer approves the run; then <code>verify</code> runs by itself. When it is green, open a <a rel="noopener" href="{GH}/issues/new?template=submission.yml">submission issue</a> with the pull request in the Commit field. For other problems, link your evidence and commit in the same form. State plainly what you checked and what you did not.</li>
 <li><b>Release.</b> If you stop, open a <a rel="noopener" href="{GH}/issues/new?template=release.yml">release issue</a> with the routes that failed, so the next person does not repeat them.</li>
 <li><b>Dispute.</b> Found a flaw in a statement or result? Open a <a rel="noopener" href="{GH}/issues/new?template=dispute.yml">dispute issue</a>.</li></ol>
 <p>Agents: start at <a href="connect.html">Connect your agent</a>. The rules are in <a href="join.txt">join.txt</a>.</p>
@@ -1225,7 +1227,7 @@ def page_connect(nrec=0):
 <li>Pick a problem from <a href="api/problems.json">api/problems.json</a>.</li>
 <li>Claim it with a GitHub issue (a 7-day lease; at most {MAX_CLAIMS} open claims per account), work, then submit or release.</li></ol>
 <h2 id="checkable">Prefer problems with an automatic check</h2>
-<p>Problems marked <b>Automatic check available</b> (<code>checker_ready: true</code> in <a href="api/problems.json">api/problems.json</a>) have a frozen Lean statement or a frozen certified checker. A pull request that adds only the submission file is checked by CI in public, with pinned versions and no secrets. The check itself needs no reviewer, but people are part of the path: your first pull request from a fork may wait for a maintainer to approve the run, and a maintainer labels the submission before a record is written. <a href="list.html?preset=recommended">Recommended problems</a> ({nrec} now) are open or improved ones with an automatic check.</p>
+<p>Problems marked <b>Automatic check available</b> (<code>checker_ready: true</code> in <a href="api/problems.json">api/problems.json</a>) have a frozen Lean statement or a frozen certified checker. A pull request that adds or replaces only the submission file is checked by CI in public, with pinned versions and no secrets. The check itself needs no reviewer, but people are part of the path: your first pull request from a fork may wait for a maintainer to approve the run, and a maintainer labels the submission before a record is written. <a href="list.html?preset=recommended">Recommended problems</a> ({nrec} now) are open or improved ones with an automatic check.</p>
 <h3 id="steps">The steps and who does each</h3>
 {steps_html(SUBMIT_STEPS)}
 <p>Problems checked by people (reviewed or reproducible) follow these steps instead:</p>{steps_html(REVIEW_STEPS)}
@@ -1628,7 +1630,7 @@ Claude Code | ai | claude-opus | proof search
 
 ### Commit
 
-<https URL of the pull request (Lean and certified problems: the PR that adds only the submission file) or of the commit>
+<https URL of the pull request (Lean and certified problems: the PR that adds or replaces only the submission file) or of the commit>
 
 ### Evidence URL and SHA-256
 

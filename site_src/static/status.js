@@ -24,7 +24,11 @@
         function lab(pre){var x=labels.filter(function(l){return l.indexOf(pre)===0});return x;}
         var warn=ghErr?'<p class="muted small">GitHub did not answer ('+esc(ghErr)+'), so this shows the site data from the last refresh.</p>':'';
         var link=issue?' <a rel="noopener" href="https://github.com/'+REPO+'/issues/'+issue+'">issue #'+issue+'</a>':'';
-        var isSub=s||labels.indexOf('submission')>-1,isClaim=c||labels.indexOf('claim')>-1;
+        var title=(g&&g.title||'').toLowerCase();
+        var isSub=s||labels.indexOf('submission')>-1||title.indexOf('[submission]')===0,isClaim=c||labels.indexOf('claim')>-1||title.indexOf('[claim]')===0;
+        var mins=g&&g.created_at?Math.round((Date.now()-Date.parse(g.created_at))/60000):0;
+        var noId=g&&!labels.some(function(l){return l.indexOf('id:')===0});
+        if(noId&&(isSub||isClaim)){warn+='<p class="pending">Waiting for the intake bot: opened '+mins+' min ago, not registered yet.'+(mins>=10?' GitHub may be running late; check <a rel="noopener" href="https://www.githubstatus.com/">githubstatus.com</a>. The bot also re-checks every hour, so nothing is lost.':' This usually takes 1 to 5 minutes.')+'</p>';}
         var sid=(s&&s.id)||(c&&c.id)||((lab('id:')[0]||'').slice(3)),prob=(s&&s.problem)||(c&&c.problem)||((lab('problem:')[0]||'').slice(8));
         var probLink=prob?' · <a href="problems/'+esc(prob)+'.html">'+esc(prob)+'</a>':'';
         var need=labels.indexOf('needs:fields')>-1,dup=labels.indexOf('duplicate')>-1;

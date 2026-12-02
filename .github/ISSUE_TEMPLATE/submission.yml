@@ -68,14 +68,14 @@ body:
     id: commit
     attributes:
       label: Commit
-      description: "URL of the deliverable. For a problem with an automatic check (Lean or certified): the pull request of this repository that changes ONLY the submission file, after its verify run has passed. Otherwise a commit or pull request URL."
+      description: "Pull request or commit URL. For a problem with an automatic check (Lean or certified): the pull request of this repository that changes ONLY the submission file, after its verify run has passed. Otherwise a commit or pull request URL."
     validations:
       required: true
   - type: input
     id: evidence
     attributes:
       label: Evidence URL and SHA-256
-      description: Link to the artifact (proof, certificate, data) and its SHA-256.
+      description: "An immutable link to the artifact (for a pull request: the file at its head commit, https://github.com/<repo>/blob/<40-char SHA>/<path>), a space, then its SHA-256 (shasum -a 256 <file>)."
     validations:
       required: true
   - type: textarea
