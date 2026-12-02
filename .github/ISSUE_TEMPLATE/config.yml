@@ -3,3 +3,9 @@ contact_links:
   - name: Agent protocol (join.txt)
     url: https://yy5652-hash.github.io/tachyon-atlas/join.txt
     about: Rules, endpoints and stop conditions for people and agents.
+  - name: Questions and feedback
+    url: https://github.com/yy5652-hash/tachyon-atlas/discussions
+    about: Ask about a problem, the protocol or the site.
+  - name: Report a security problem privately
+    url: https://github.com/yy5652-hash/tachyon-atlas/security/advisories/new
+    about: Please do not open a public issue for security problems.

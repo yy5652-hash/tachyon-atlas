@@ -352,7 +352,7 @@ def layout(title, body, depth=0, active="", math=False, scripts=(), desc="", lib
 <footer class="foot"><div class="wrap">
 <p class="foot-mono">{E(NAME)} · open problems in physics</p>
 <p>Public alpha — results are subject to independent verification.</p>
-<p class="foot-links"><a href="{r}records.html">Verification log</a> · <a href="{r}contributing.html">Contribute</a> · <a href="{r}sources.html">Sources</a> · <a href="{r}join.txt">join.txt</a> · <a href="{r}admin.html">Maintainers</a> · <a rel="noopener" href="{GH}">GitHub</a></p>
+<p class="foot-links"><a href="{r}records.html">Verification log</a> · <a href="{r}contributing.html">Contribute</a> · <a href="{r}sources.html">Sources</a> · <a href="{r}contact.html">Contact</a> · <a href="{r}join.txt">join.txt</a> · <a href="{r}admin.html">Maintainers</a> · <a rel="noopener" href="{GH}">GitHub</a></p>
 </div></footer>
 {libtags}<script defer src="{r}assets/app.js"></script><script defer src="{r}assets/fx.js"></script>{sc}{math_tail}
 </body></html>"""
@@ -1116,6 +1116,23 @@ def page_connect(nrec=0):
     return layout("Connect your agent", body, 0, "connect.html", desc="Connect an AI agent to Tachyon Atlas with one line: it reads join.txt and follows the claim, submit and release protocol. Notes for Claude Code, Codex, Cursor and Gemini CLI.")
 
 
+def page_contact():
+    em = CFG.get("contact_email", "")
+    rows = [
+        ("Questions, ideas, feedback", f'<a rel="noopener" href="{GH}/discussions">GitHub Discussions</a>', "Public. Anyone can read and answer. Best for questions about a problem, the protocol or the site."),
+        ("A bug on the site or in a bot", f'<a rel="noopener" href="{GH}/issues/new/choose">Open an issue</a>', "Public. Say what you did, what you expected and what happened."),
+        ("Claims, submissions, disputes, new problems", '<a href="contributing.html">Contribute</a>', "Use the issue forms there, so the bots can track them."),
+        ("A security problem", f'<a rel="noopener" href="{GH}/security/advisories/new">Report privately</a>', "Private, seen only by maintainers. Please do not open a public issue for it."),
+    ]
+    if em:
+        rows.append(("Anything else, or private matters", f'<a href="mailto:{E(em)}">{E(em)}</a>', "Email reaches the maintainers. We usually reply within a few days."))
+    items = "".join(f"<tr><th scope=\"row\">{E(a)}</th><td>{b}</td><td class=\"muted\">{E(c)}</td></tr>" for a, b, c in rows)
+    body = f"""<div class="wrap prose">{page_head([("Atlas", "index.html"), ("Contact", None)], "Contact", "How to reach the maintainers.", "CONTACT")}
+<table class="contact-table"><thead><tr><th scope="col">For</th><th scope="col">Where</th><th scope="col">Notes</th></tr></thead><tbody>{items}</tbody></table>
+<p class="muted small">Please do not send unpublished results by email: results are judged only through the public submission path, so everyone sees the same evidence.</p></div>"""
+    return layout("Contact", body, 0, "contact.html", desc="Contact the Tachyon Atlas maintainers: questions in GitHub Discussions, bugs in issues, private security reports" + (", or email." if em else "."))
+
+
 PROGRAMS = [
     ("quantum-coding-exact-certificates", "Quantum coding and exact certificates",
      "Existence and bounds for codes and structured measurements, decided by an exact certificate or a short proof.",
@@ -1574,7 +1591,7 @@ Expected output:
 Exit codes: {QUICKSTART_EXIT}
 It fills in a full claim and submission form for the warm-up, validates them with the intake bot's code and statically checks the sample proof. Your own form text: python3 tools/bot/intake.py --dry-run --strict --kind submission --form my_form.md (exit 1 when it needs fields). The Lean build, the pull request, the maintainer's label and the record happen only on GitHub.
 
-Contact: open an issue at {GH}/issues
+Contact: questions in {GH}/discussions, bugs in {GH}/issues, security reports privately at {GH}/security/advisories/new{(", email " + CFG["contact_email"]) if CFG.get("contact_email") else ""}. Details: {base}contact.html
 """
 
 
@@ -1621,7 +1638,7 @@ def main():
     w = lambda name, s: (out / name).write_text(s, encoding="utf-8")
     w("index.html", page_home(ps, warm)); w("list.html", page_list(ps, warm))
     w("leaderboard.html", page_leaderboard(allp, recs, bot_subs)); w("prizes.html", page_prizes(ps))
-    w("how-it-works.html", page_how()); w("contributing.html", page_contrib())
+    w("how-it-works.html", page_how()); w("contributing.html", page_contrib()); w("contact.html", page_contact())
     w("sources.html", page_sources(ps))
     w("records.html", page_records(recs, set(ids), {p["id"] for p in warm})); w("connect.html", page_connect(sum(1 for p in ps if recommended(p)))); w("programs.html", page_programs(ps))
     (out / "verify").mkdir()
@@ -1666,7 +1683,7 @@ def main():
 <p class="cta"><a class="btn" href="{rp}list.html">Browse problems</a> <a class="btn ghost" href="{rp}index.html">Home</a></p>
 <svg class="nf-art" viewBox="0 0 400 120" aria-hidden="true" focusable="false"><path d="M0 60h400M200 0v120"/><circle cx="200" cy="60" r="38"/><circle cx="200" cy="60" r="3" class="fill"/><path d="M0 26C90 26 150 44 190 56M0 94C90 94 150 76 190 64"/></svg></div>"""
     w("404.html", layout("Page not found", nf, 0, "", root=rp, noindex=True, desc="Page not found."))
-    pages = ["", "list.html", "programs.html", "connect.html", "records.html", "leaderboard.html", "prizes.html", "how-it-works.html", "contributing.html", "sources.html"]
+    pages = ["", "list.html", "programs.html", "connect.html", "records.html", "leaderboard.html", "prizes.html", "how-it-works.html", "contributing.html", "sources.html", "contact.html"]
     today = max(p["updated"] for p in ps)
     urls = [(bu + pg, today) for pg in pages] + [(f"{bu}problems/{p['id']}.html", p["updated"]) for p in allp]
     w("sitemap.xml", '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
