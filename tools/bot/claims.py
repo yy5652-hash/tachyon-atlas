@@ -49,15 +49,16 @@ def lease_state(issue, comments, release_forms, now):
     for c in comments:
         if c["user"]["login"] != claimant:
             continue
-        if c.get("updated_at") and C.parse_ts(c["updated_at"]) - C.parse_ts(c["created_at"]) > dt.timedelta(minutes=1):
+        if c.get("updated_at") and C.parse_ts(c["updated_at"]) - C.parse_ts(c["created_at"]) > dt.timedelta(seconds=2):
             continue   # edited later: an edit must not back-date a heartbeat or a release
         cmd, text = command(c["body"])
         if cmd:
-            events.append((C.parse_ts(c["created_at"]), cmd, text, "comment"))
+            events.append((C.parse_ts(c["created_at"]), cmd, text, "comment", None))
     for r in release_forms:
         if r["author"] == claimant:
-            events.append((C.parse_ts(r["created_at"]), "release", r["failed_routes"], "form:" + r.get("reason", "")))
-    for t, cmd, text, src in sorted(events, key=lambda e: e[0]):
+            events.append((C.parse_ts(r["created_at"]), "release", r["failed_routes"], "form:" + r.get("reason", ""), r.get("number")))
+    form_no = None
+    for t, cmd, text, src, fnum in sorted(events, key=lambda e: e[0]):
         if released_at or lapsed_at:
             break
         if cmd == "heartbeat":
@@ -67,7 +68,7 @@ def lease_state(issue, comments, release_forms, now):
                 lapsed_at = exp
         else:  # release
             if t <= exp:
-                released_at, notes = t, text
+                released_at, notes, form_no = t, text, fnum
                 reason = src[5:] if src.startswith("form:") and len(src) > 5 else "released by claimant"
             else:
                 lapsed_at = exp
@@ -84,6 +85,8 @@ def lease_state(issue, comments, release_forms, now):
     out = {"claimant": claimant, "since": C.iso(start), "last_heartbeat": C.iso(last_hb), "expires": C.iso(exp), "status": status}
     if released_at:
         out.update({"released_at": C.iso(released_at), "release_reason": reason or "", "failed_routes": (notes or "")[:4000]})
+        if form_no:
+            out["release_form"] = form_no
     return out
 
 
@@ -104,17 +107,39 @@ def release_forms_for(gh, claims_by_num, claims_by_id):
     return out
 
 
+def passed_records(root=None):
+    """(submitter login lowercased, problem) -> [(record time, SUB id)] for pass records that are not revoked and not
+    superseded. Records are immutable files, so the release time they give a claim never moves."""
+    root = Path(root or C.ROOT)
+    recs = []
+    for f in sorted((root / "records").glob("*.json")):
+        try:
+            recs.append(json.loads(f.read_text(encoding="utf-8")))
+        except (OSError, ValueError):
+            continue
+    newest = {}
+    for r in recs:      # the latest record per submission decides (a revocation or new outcome supersedes)
+        sid = r.get("submission_id")
+        if sid and (sid not in newest or str(r.get("id", "")) > str(newest[sid].get("id", ""))):
+            newest[sid] = r
+    out = {}
+    for sid, r in newest.items():
+        if r.get("verdict") != "pass" or r.get("revoked"):
+            continue
+        t = C.parse_ts(str(r.get("date"))[:10] + "T00:00:00Z")
+        for c in r.get("contributors") or []:
+            if c.get("kind") == "human" and c.get("ref"):
+                out.setdefault((c["ref"].lstrip("@").lower(), r.get("problem_id")), []).append((t, sid))
+    return out
+
+
 def all_leases(gh, now):
     """Every claim issue (not duplicates/unlabelled-invalid) -> list of public claim records."""
     cl = [i for i in gh.list_issues(label="claim") if "duplicate" not in C.labels_of(i) and "needs:fields" not in C.labels_of(i)]
     by_num = {i["number"]: i for i in cl}
     by_id = {C.issue_id(i): i["number"] for i in cl if C.issue_id(i)}
     rels = release_forms_for(gh, by_num, by_id)
-    verified = {}   # (author, problem) -> [(created_at, SUB id)] for submissions a maintainer marked check_passed
-    for sub in gh.list_issues(label="submission"):
-        if "status:check_passed" in C.labels_of(sub):
-            sf = C.parse_form(sub.get("body"), [x[1] for x in SPEC["submission"]])
-            verified.setdefault((sub["user"]["login"], sf.get("Problem id", "").strip()), []).append((C.parse_ts(sub["created_at"]), C.issue_id(sub) or f"#{sub['number']}"))
+    verified = passed_records()   # (author, problem) -> [(time, SUB id)] from pass records in records/
     out = []
     for i in sorted(cl, key=lambda x: x["number"]):
         f = C.parse_form(i.get("body"), [x[1] for x in SPEC["claim"]])
@@ -123,7 +148,8 @@ def all_leases(gh, now):
         forms = [x for x in rels.get(i["number"], []) if x.get("problem") == pid]
         rec = lease_state(i, comments, forms, now)
         if rec["status"] == "active":
-            done = [v for v in verified.get((rec["claimant"], pid), []) if v[0] >= C.parse_ts(rec["since"])]
+            day = C.parse_ts(rec["since"][:10] + "T00:00:00Z")
+            done = [v for v in verified.get((rec["claimant"].lower(), pid), []) if v[0] >= day]
             if done:
                 t, sid = min(done)
                 rec.update({"status": "released", "released_at": C.iso(max(t, C.parse_ts(rec["since"]))),
@@ -236,7 +262,7 @@ def run_all(gh, now):
         for f in forms:
             iss = gh.get_issue(f["number"])
             rec = next(r for r in recs if r["issue"] == n)
-            if iss["state"] == "open" and rec["status"] == "released" and rec["claimant"] == f["author"]:
+            if iss["state"] == "open" and rec["status"] == "released" and rec.get("release_form") == f["number"]:
                 gh.comment(f["number"], f"Applied: claim #{n} is released and your notes are kept.")
                 gh.close(f["number"], "completed")
     return recs, done

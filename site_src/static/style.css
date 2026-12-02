@@ -472,3 +472,4 @@ ol.owners{padding-left:1.3em}ol.owners li{margin:.35em 0}ol.owners b{font-weight
 .feed li>a{grid-column:2}
 
 @media (max-width:899px){#menu-links{max-height:calc(100vh - 64px);max-height:calc(100dvh - 64px);overflow-y:auto}}
+tr.hit td{background:color-mix(in srgb,var(--ok) 10%,transparent)}

@@ -162,16 +162,39 @@ class TestBot(unittest.TestCase):
         st = {r["issue"]: r["status"] for r in recs}
         self.assertEqual((st[1], st[11], st[12]), ("released", "rejected", "active"))
 
-    def test_verified_submission_releases_the_claim_and_frees_a_slot(self):
-        sub = F.issue(2, "submission", F.sub_body(), user="ada", created="2026-12-03T00:00:00Z",
-                      labels=["id:SUB-0001", "status:check_passed", f"problem:{F.PID}"])
-        gh = self.gh(claim(), sub)
-        recs, done = L.run_all(gh, T("2026-12-04T00:00:00Z"))
-        self.assertEqual((recs[0]["status"], recs[0]["release_reason"]), ("released", "result verified (SUB-0001)"))
-        self.assertEqual(gh.issues[1]["state"], "closed")
-        # a pass by someone else, or before the claim, does not end it
-        other = F.issue(2, "submission", F.sub_body(), user="bob", created="2026-12-03T00:00:00Z", labels=["id:SUB-0001", "status:check_passed"])
-        self.assertEqual(L.all_leases(self.gh(claim(), other), T("2026-12-04T00:00:00Z"))[0]["status"], "active")
+    def test_verified_record_releases_the_claim_and_frees_a_slot(self):
+        orig = L.passed_records
+        try:
+            L.passed_records = lambda root=None: {("ada", F.PID): [(T("2026-12-03T00:00:00Z"), "SUB-0001")]}
+            gh = self.gh(claim())
+            recs, done = L.run_all(gh, T("2026-12-04T00:00:00Z"))
+            self.assertEqual((recs[0]["status"], recs[0]["release_reason"], recs[0]["released_at"]),
+                             ("released", "result verified (SUB-0001)", "2026-12-03T00:00:00Z"))
+            self.assertEqual(gh.issues[1]["state"], "closed")
+            # someone else's pass, or one from before the claim day, does not end it
+            L.passed_records = lambda root=None: {("bob", F.PID): [(T("2026-12-03T00:00:00Z"), "SUB-0001")], ("ada", F.PID): [(T("2026-11-20T00:00:00Z"), "SUB-0002")]}
+            self.assertEqual(L.all_leases(self.gh(claim()), T("2026-12-04T00:00:00Z"))[0]["status"], "active")
+        finally:
+            L.passed_records = orig
+
+    def test_passed_records_skip_revoked_and_superseded(self):
+        import json, tempfile, pathlib
+        d = pathlib.Path(tempfile.mkdtemp()); (d / "records").mkdir()
+        base = {"problem_id": F.PID, "verdict": "pass", "date": "2026-12-03", "contributors": [{"name": "A", "kind": "human", "ref": "@Ada"}]}
+        (d / "records" / "SUB-0001.json").write_text(json.dumps(dict(base, id="R-0001", submission_id="SUB-0001")))
+        (d / "records" / "SUB-0002.json").write_text(json.dumps(dict(base, id="R-0002", submission_id="SUB-0002")))
+        (d / "records" / "SUB-0002-2.json").write_text(json.dumps(dict(base, id="R-0003", submission_id="SUB-0002", revoked={"by": "m", "date": "2026-12-04", "reason": "x"})))
+        got = L.passed_records(d)
+        self.assertEqual([sid for _, sid in got[("ada", F.PID)]], ["SUB-0001"])
+
+    def test_release_form_closed_only_when_it_did_the_release(self):
+        c = claim()
+        rc = F.comment("ada", "/release done", "2026-12-02T10:00:00Z")
+        c["comments"].append(rc)
+        late = F.issue(2, "release", F.release_body(ref="#1"), user="ada", created="2026-12-03T00:00:00Z", labels=["id:REL-0001", f"problem:{F.PID}"])
+        gh = self.gh(c, late)
+        L.run_all(gh, T("2026-12-04T00:00:00Z"))
+        self.assertEqual(gh.issues[2]["state"], "open")
 
     def test_invalid_or_other_problem_release_form_is_ignored(self):
         bad = F.issue(2, "release", F.release_body(ref="#1", pid="some-other-problem"), user="ada", created="2026-12-03T00:00:00Z", labels=["id:REL-0001"])

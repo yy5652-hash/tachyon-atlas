@@ -18,6 +18,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 LEASE_DAYS = 7
 SITE = "https://tachyonatlas.com/"
+REPO = os.environ.get("GITHUB_REPOSITORY", "yy5652-hash/tachyon-atlas")
 MAX_ACTIVE_CLAIMS = 10   # per GitHub account at any one time; a claim over the limit gets no lease
 STATUSES = ("received", "under_review", "check_passed", "check_failed", "rejected", "withdrawn")
 KINDS = {  # kind label -> (ID prefix, title prefix)

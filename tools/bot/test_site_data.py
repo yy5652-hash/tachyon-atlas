@@ -98,6 +98,12 @@ class TestPoints(unittest.TestCase):
         self.assertEqual(B.leaderboard_data([p], [rec()], [bsub()])[0]["ada"]["pts"], 50)    # matched by handle, case-free
         self.assertEqual(self.pts([prob()], [rec(contributors=[])], [bsub()]), 0)
 
+    def test_platform_points_need_a_ci_bound_record(self):
+        reviewed = rec(binding={"kind": "review", "head_sha": "a" * 40, "submission_digest": "d" * 64})
+        sc = self.score(prob(verified_by="platform"), [reviewed], [bsub()])
+        self.assertEqual((sc["passes"], sc["open_problem_points"]), (1, 0))
+        self.assertIn("CI run", sc["points_reason"])
+
     def test_legacy_record_counts_as_a_pass_but_awards_no_points(self):
         legacy = {k: v for k, v in rec().items() if k != "binding"}
         sc = self.score(prob(), [legacy], [bsub()])

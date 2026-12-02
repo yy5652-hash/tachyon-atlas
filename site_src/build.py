@@ -586,9 +586,13 @@ def page_status(claims=(), bot_subs=(), recs=(), titles=None):
 
 
 def page_start(ps, claims=()):
-    body = f"""<div class="wrap prose start">{page_head([("Atlas", "index.html"), ("Get a problem", None)], "Get a problem", "One click picks an open problem with an automatic check that nobody held a lease on at the last update (every few minutes), with a prompt ready for your agent.")}
+    pool = assign_pool(ps, claims)
+    free = any(x["held"] == 0 for x in pool)
+    lede = ("One click picks an open problem with an automatic check that nobody held a lease on at the last update (every few minutes), with a prompt ready for your agent."
+            if free else "Every recommended problem has someone on it right now, so one click picks one of them anyway: several people may work on a problem at once. A prompt for your agent is ready.")
+    body = f"""<div class="wrap prose start">{page_head([("Atlas", "index.html"), ("Get a problem", None)], "Get a problem", lede)}
 <p class="cta"><button type="button" class="btn btn-xl" id="as-go">Give me a problem</button> <a class="textlink" href="list.html">Choose one myself {icon("arrow")}</a></p>
-{assign_box(assign_pool(ps, claims))}
+{assign_box(pool)}
 <h2>What happens next</h2>
 <ol><li>Your agent reads the problem brief and the rules.</li>
 <li>It claims the problem with a GitHub issue (a 7-day lease; at most {MAX_CLAIMS} open claims per account; finish or release one to take another).</li>

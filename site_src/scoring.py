@@ -123,6 +123,8 @@ def evaluate(ps, recs=(), subs=()):
                 why = f"credit names {credit['submission']}, which is not a verified pass under protocol v{pv}"
             elif hit["legacy"]:
                 why = "the record predates run binding (legacy), so it awards no open-problem points"
+            elif p.get("verified_by") == "platform" and (hit["_rec"].get("binding") or {}).get("kind") != "ci-run":
+                why = "platform verification needs a record bound to a CI run; a human-reviewed record counts only when literature-confirmed"
             elif not attribution_confirmed(credit, hit["_rec"]):
                 why = "the credited person is not among the record's contributors"
             else:

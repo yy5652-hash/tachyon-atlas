@@ -116,9 +116,12 @@ class TestValidate(unittest.TestCase):
         self.assertEqual(len(I.template_spec("claim")["Agreement"]["required"]), 2)
 
     def test_release_refs(self):
-        for ref, want in (("#12", ("number", 12)), ("https://github.com/o/r/issues/12", ("number", 12)), ("CLM-0003", ("id", "CLM-0003")), ("12", ("number", 12))):
+        for ref, want in (("#12", ("number", 12)), (f"https://github.com/{C.REPO}/issues/12", ("number", 12)), ("CLM-0003", ("id", "CLM-0003")), ("12", ("number", 12))):
             _, _, p = self.v("release", F.release_body(ref=ref))
             self.assertEqual(p["claim_ref"], want, ref)
+        errs, _, p = self.v("release", F.release_body(ref="https://github.com/someone/else/issues/12"))
+        self.assertNotIn("claim_ref", p)
+        self.assertTrue(any("must be a claim issue" in e for e in errs))
 
 
 class TestCli(unittest.TestCase):

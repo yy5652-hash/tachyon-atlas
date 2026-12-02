@@ -24,10 +24,10 @@
   var btn=document.getElementById('copy'),ta=document.getElementById('prompt'),msg=document.getElementById('copied');
   if(btn&&ta){btn.addEventListener('click',function(){
     function done(t){if(msg)msg.textContent=t;}
+    var fail='Copy did not work here: the text is selected, press Ctrl+C or Cmd+C.';
+    function legacy(){try{done(document.execCommand('copy')?'Copied.':fail)}catch(e){done(fail)}}
     ta.select();
-    if(navigator.clipboard&&navigator.clipboard.writeText){
-      navigator.clipboard.writeText(ta.value).then(function(){done('Copied.')},function(){
-        try{document.execCommand('copy');done('Copied.')}catch(e){done('Select the text and copy it.')}});
-    }else{try{document.execCommand('copy');done('Copied.')}catch(e){done('Select the text and copy it.')}}
+    if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(ta.value).then(function(){done('Copied.')},legacy);}
+    else{legacy();}
   });}
 })();

@@ -31,7 +31,7 @@
         if(isSub){
           var sts=g?lab('status:').map(function(l){return l.slice(7)}):[s.status];
           var st=sts.length===1?sts[0]:sts.length>1?'under_review':(s?s.status:'received');
-          var conflict=sts.length>1;
+          var conflict=sts.length>1||(!g&&s&&s.status_conflict);
           var rs=recs.filter(function(r){return sid&&r.submission_id===sid}).sort(function(a,b){return a.id<b.id?1:-1});
           var rec=rs[0];
           var verdict={check_passed:'Check passed',check_failed:'Check failed',rejected:'Rejected',withdrawn:'Withdrawn'}[st]||null;
@@ -49,13 +49,14 @@
         }
         if(isClaim){
           var ls=lab('lease:').map(function(l){return l.slice(6)});
-          var cs=ls.length?ls[ls.length-1]:(c?c.status:(need||dup?'invalid':'pending'));
+          var cs=(need||dup)?'invalid':ls.length>1?'conflict':ls.length?ls[0]:(c?c.status:'pending');
           var exp=c?c.expires:(g?new Date(Date.parse(g.created_at)+7*864e5).toISOString():'');
           var msg={active:'Active until '+esc((exp||'').replace('T',' ').slice(0,16))+' UTC. Comment /heartbeat on the issue to renew it.',
                    pending:'Waiting for the lease bot to confirm the lease (usually under a minute). Do not start before it shows Active.',
                    invalid:need?'No lease yet: some fields are missing. Edit the issue.':'No lease: marked as a duplicate of another open claim.',
                    expired:'Expired: no heartbeat for 7 days. The problem is open to others again.',
                    released:'Released'+(c&&c.release_reason?' ('+esc(c.release_reason)+')':'')+'.',
+                   conflict:'The issue carries conflicting lease labels; the lease bot settles it on its next run.',
                    rejected:'No lease: this account already held 10 active claims. Submit or release one, then open a new claim.'}[cs]||esc(cs);
           render('<p class="status-k">Claim '+esc(sid)+link+probLink+'</p>'+warn+'<p class="status-big st-'+esc(cs)+'">'+esc(cap(cs))+'</p><p>'+msg+'</p>');return;
         }

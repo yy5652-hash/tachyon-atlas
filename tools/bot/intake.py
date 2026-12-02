@@ -158,7 +158,10 @@ def validate(kind, fields, problems):
                 errs.append(f"{label}: list at least one contributor")
         elif vtype == "claim_ref":
             m = re.search(r"(?:issues/|#|CLM-)(\d+)\s*$", v) or re.fullmatch(r"(\d+)", v)
-            if not m:
+            url = re.search(r"https?://\S+", v)
+            if url and not re.match(r"https://github\.com/" + re.escape(C.REPO) + r"/issues/\d+\s*$", url.group(0)):
+                errs.append(f"{label}: the link must be a claim issue of {C.REPO}")
+            elif not m:
                 errs.append(f"{label}: give the claim issue number, link or CLM id")
             else:
                 parsed["claim_ref"] = ("id", f"CLM-{int(m.group(1)):04d}") if v.upper().startswith("CLM-") else ("number", int(m.group(1)))
