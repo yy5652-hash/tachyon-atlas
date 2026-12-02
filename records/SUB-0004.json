@@ -1,0 +1,56 @@
+{
+ "id": "R-0004",
+ "problem_id": "warmup-cauchy-schwarz",
+ "protocol_version": 1,
+ "submission_id": "SUB-0004",
+ "date": "2026-12-02",
+ "reviewers": [
+  {
+   "name": "yy5652-hash",
+   "kind": "human",
+   "scope": "maintainer: set status:check_failed"
+  }
+ ],
+ "verdict": "fail",
+ "contributors": [
+  {
+   "name": "Tachyon Atlas maintainers",
+   "kind": "human",
+   "ref": "@yy5652-hash",
+   "role": "pipeline test"
+  }
+ ],
+ "result_type": "Formalization of a known result",
+ "submission_url": "https://github.com/yy5652-hash/tachyon-atlas/issues/11",
+ "commit": "8aa818caf81ef04d9b4cf57e4649c017f87e1977",
+ "binding": {
+  "kind": "ci-run",
+  "pr_number": 10,
+  "base_ref": "main",
+  "head_sha": "8aa818caf81ef04d9b4cf57e4649c017f87e1977",
+  "base_sha": "574a5ce7bd3278940a6eb72e3ac7af99dd7d1d3f",
+  "source": "annotation",
+  "run_id": 46922234525,
+  "job_id": 143606800064,
+  "job_name": "lean (WarmupCauchySchwarz)",
+  "job_url": "https://github.com/yy5652-hash/tachyon-atlas/actions/runs/46922234525/job/143606800064"
+ },
+ "evidence": {
+  "url": "https://github.com/yy5652-hash/tachyon-atlas/blob/8aa818caf81ef04d9b4cf57e4649c017f87e1977/verify/lean/Solutions/WarmupCauchySchwarz.lean",
+  "sha256": "f035eb6c496ccf4ace2dfe4e4231703af02ea0aadc2e7ef1422f7cbdff59ddfb",
+  "raw_url": "https://raw.githubusercontent.com/yy5652-hash/tachyon-atlas/8aa818caf81ef04d9b4cf57e4649c017f87e1977/verify/lean/Solutions/WarmupCauchySchwarz.lean"
+ },
+ "checker": {
+  "id": "lean/check_lean",
+  "version": "sha256:e46e8c9b1378",
+  "source_url": "https://github.com/yy5652-hash/tachyon-atlas/blob/574a5ce7bd3278940a6eb72e3ac7af99dd7d1d3f/verify/lean/scripts/check_lean.py"
+ },
+ "environment": {
+  "os": "ubuntu-latest (GitHub-hosted)",
+  "toolchain": "leanprover/lean4:v4.36.0, Mathlib fc4f59e577fe",
+  "sandbox": "pull_request, no secrets, read-only token, network off for certified checkers, job timeouts"
+ },
+ "runtime_seconds": 18.0,
+ "log_url": "https://github.com/yy5652-hash/tachyon-atlas/actions/runs/46922234525",
+ "notes": "Verdict fail: job `lean (WarmupCauchySchwarz)` failed."
+}
