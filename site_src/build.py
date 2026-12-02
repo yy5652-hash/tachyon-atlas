@@ -20,6 +20,10 @@ import scoring
 ROOT = Path(__file__).resolve().parent.parent
 SRC = Path(__file__).resolve().parent
 CFG = json.loads((SRC / "config.json").read_text(encoding="utf-8"))
+# A mirror (e.g. our own server) builds with its own public address; GitHub Pages uses config.json.
+import os
+if os.environ.get("TA_BASE_URL"):
+    CFG["base_url"] = os.environ["TA_BASE_URL"].rstrip("/") + "/"
 NAME = CFG["site_name"]
 NAME_ZH = CFG.get("site_name_zh", "")
 
