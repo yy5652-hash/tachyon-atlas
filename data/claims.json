@@ -16,6 +16,19 @@
    "problem": "qubit-code-7-3-3-existence",
    "who": "maintainer test (pipeline check, will be released)",
    "agent_model": "none (automation test)"
+  },
+  {
+   "claimant": "yy5652-afk",
+   "since": "2026-12-02T15:35:02Z",
+   "last_heartbeat": "2026-12-02T15:35:02Z",
+   "expires": "2026-12-09T15:35:02Z",
+   "status": "active",
+   "id": "CLM-0002",
+   "issue": 9,
+   "url": "https://github.com/yy5652-hash/tachyon-atlas/issues/9",
+   "problem": "warmup-cauchy-schwarz",
+   "who": "yy5652-afk (pipeline test)",
+   "agent_model": "none (by hand)"
   }
  ]
 }
