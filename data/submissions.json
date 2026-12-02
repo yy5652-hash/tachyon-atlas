@@ -99,6 +99,37 @@
      "role": "pipeline test"
     }
    ]
+  },
+  {
+   "id": "SUB-0005",
+   "problem": "warmup-cauchy-schwarz",
+   "issue": 14,
+   "url": "https://github.com/yy5652-hash/tachyon-atlas/issues/14",
+   "status": "received",
+   "date": "2026-12-02",
+   "author": "yy5652-hash",
+   "result_type": "Formalization of a known result",
+   "claim_id": "CLM-0003",
+   "protocol_version": 1,
+   "certificate_type": "Lean proof",
+   "statement_sha256": "3f60fd41e96737b9d54dfd0ffb720a56dc200abadd7d12e476e6adb81865a322",
+   "commit": "https://github.com/yy5652-hash/tachyon-atlas/pull/13",
+   "evidence_url": "https://github.com/yy5652-hash/tachyon-atlas/blob/6ed71adb6f59abd062f2ec901b9435251f24b6a1/verify/lean/Solutions/WarmupCauchySchwarz.lean",
+   "evidence_sha256": "2b8e53bcba771bbf86f91d4a4d13941cbd2854738027b0772cdd5dca0c7b95b4",
+   "contributors": [
+    {
+     "name": "yy5652-hash",
+     "kind": "human",
+     "ref": "@yy5652-hash",
+     "role": "authorized the pipeline test and provided the GitHub account"
+    },
+    {
+     "name": "OpenAI Codex",
+     "kind": "ai",
+     "ref": "GPT-6",
+     "role": "authored the Lean proof and ran the submission flow"
+    }
+   ]
   }
  ]
 }
