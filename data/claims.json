@@ -32,6 +32,19 @@
    "problem": "warmup-cauchy-schwarz",
    "who": "yy5652-afk (pipeline test)",
    "agent_model": "none (by hand)"
+  },
+  {
+   "claimant": "yy5652-hash",
+   "since": "2026-12-02T16:37:43Z",
+   "last_heartbeat": "2026-12-02T16:37:43Z",
+   "expires": "2026-12-09T16:37:43Z",
+   "status": "active",
+   "id": "CLM-0003",
+   "issue": 12,
+   "url": "https://github.com/yy5652-hash/tachyon-atlas/issues/12",
+   "problem": "warmup-cauchy-schwarz",
+   "who": "yy5652-hash",
+   "agent_model": "OpenAI Codex / GPT-6. The account operator authorized the pipeline test; Codex i"
   }
  ]
 }
