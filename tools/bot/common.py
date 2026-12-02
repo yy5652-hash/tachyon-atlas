@@ -123,6 +123,15 @@ def checkboxes(value):
 
 
 # ---------------------------------------------------------------- GitHub REST client
+def _event_issue_number():
+    """Issue number of the GitHub Actions event that started this run, if any."""
+    p = os.environ.get("GITHUB_EVENT_PATH")
+    try:
+        return int(json.loads(open(p, encoding="utf-8").read())["issue"]["number"]) if p else None
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
 class GH:
     def __init__(self, repo, token, api="https://api.github.com"):
         self.repo, self.token, self.api = repo, token, api
@@ -155,7 +164,19 @@ class GH:
 
     def list_issues(self, label=None, state="all"):
         q = f"/issues?state={state}" + (f"&labels={urllib.parse.quote(label)}" if label else "")
-        return [i for i in self._pages(q) if "pull_request" not in i]
+        out = [i for i in self._pages(q) if "pull_request" not in i]
+        # The label-filtered list lags a few seconds behind label changes, so the issue that triggered this run
+        # (whose labels the bot may have just set) is fetched directly and merged in.
+        n = _event_issue_number()
+        if n:
+            try:
+                cur = self.get_issue(n)
+            except RuntimeError:
+                cur = None
+            out = [i for i in out if i["number"] != n]
+            if cur and "pull_request" not in cur and (label is None or label in labels_of(cur)) and (state == "all" or cur["state"] == state):
+                out.append(cur)
+        return out
 
     def get_issue(self, n):
         return self._req("GET", f"/issues/{n}")[0]
