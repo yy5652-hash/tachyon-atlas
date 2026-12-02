@@ -300,6 +300,18 @@ def async_css(href, extra=""):
 FONT_CSS = "https://fonts.googleapis.com/css2?family=Inter:wght@400..700&family=JetBrains+Mono:wght@400;500&display=swap"
 
 
+import hashlib
+_VER = {}
+
+
+def av(name):
+    """Asset URL suffix ?v=<content hash>, so browsers and the CDN pick up every change at once."""
+    if name not in _VER:
+        f = SRC / "static" / name
+        _VER[name] = hashlib.sha256(f.read_bytes()).hexdigest()[:10] if f.exists() else "0"
+    return f"{name}?v={_VER[name]}"
+
+
 def layout(title, body, depth=0, active="", math=False, scripts=(), desc="", libs=(), head_extra="", path=None, root=None, noindex=False):
     r = root if root is not None else "../" * depth
     nav = "".join(
@@ -314,7 +326,7 @@ def layout(title, body, depth=0, active="", math=False, scripts=(), desc="", lib
         math_tail = (f'<script defer src="{base}/katex.min.js" integrity="sha384-XjKyOOlGwcjNTAIQHIpgOno0Hl1YQqzUOEleOLALmuqehneUG+vnGctmUb0ZY0l8" crossorigin="anonymous"></script>'
                      f'<script defer src="{base}/contrib/auto-render.min.js" integrity="sha384-+VBxd3r6XgURycqtZ117nYw44OOcIax56Z4dCRWbxyPt0Koah1uHoK0o4+/RRE05" crossorigin="anonymous"></script>'
                      f'<script defer src="{r}assets/math.js"></script>')
-    sc = "".join(f'<script defer src="{r}assets/{s}"></script>' for s in scripts)
+    sc = "".join(f'<script defer src="{r}assets/{av(s)}"></script>' for s in scripts)
     libtags = "".join(lib_tag(k) for k in libs)
     if libs:
         head_extra += '<link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>'
@@ -345,7 +357,7 @@ def layout(title, body, depth=0, active="", math=False, scripts=(), desc="", lib
 <meta name="theme-color" content="#05070b" media="(prefers-color-scheme: dark)"><meta name="theme-color" content="#f4f6f9" media="(prefers-color-scheme: light)">
 <script>{THEME_JS}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>{async_css(FONT_CSS)}
-<link rel="stylesheet" href="{r}assets/style.css">{math_head}{head_extra}
+<link rel="stylesheet" href="{r}assets/{av('style.css')}">{math_head}{head_extra}
 </head><body>
 {SPRITE}
 <a class="skip" href="#main">Skip to content</a>
@@ -360,7 +372,7 @@ def layout(title, body, depth=0, active="", math=False, scripts=(), desc="", lib
 <p>Public alpha — results are subject to independent verification.</p>
 <p class="foot-links"><a href="{r}start.html">Get a problem</a> · <a href="{r}status.html">Status</a> · <a href="{r}records.html">Verification log</a> · <a href="{r}contributing.html">Contribute</a> · <a href="{r}sources.html">Sources</a> · <a href="{r}contact.html">Contact</a> · <a href="{r}join.txt">join.txt</a> · <a href="{r}admin.html">Maintainers</a> · <a rel="noopener" href="{GH}">GitHub</a></p>
 </div></footer>
-{libtags}<script defer src="{r}assets/app.js"></script><script defer src="{r}assets/fx.js"></script>{sc}{math_tail}
+{libtags}<script defer src="{r}assets/{av('app.js')}"></script><script defer src="{r}assets/{av('fx.js')}"></script>{sc}{math_tail}
 </body></html>"""
 
 
