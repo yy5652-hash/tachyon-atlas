@@ -410,7 +410,7 @@ def build_record(issue, gh, root, actor, now, repo, outcome="pass", verdict_over
            "contributors": p["contributors"], "result_type": p.get("result_type", ""),
            "submission_url": issue.get("html_url", "")}
     notes = []
-    if tier in SUBMISSION_FILE:
+    if tier in SUBMISSION_FILE and not by_review(tier, p.get("certificate_type", "")):
         if not meta["checker_ready"]:
             raise Refuse(f"{pid} has no automatic check yet (checker_ready is false)")
         if negative:
@@ -488,7 +488,7 @@ def build_record(issue, gh, root, actor, now, repo, outcome="pass", verdict_over
             bind["approvals"] = [{"login": w, "comment_id": entries[w].get("comment_id") or 0, "digest": digest} for w in cur]
             reviewers += [{"name": w, "kind": "human", "scope": f"approved with /approve (digest {digest[:12]})"} for w in cur if w != actor]
             notes.append("Reviewed or reproduced by people; no automatic checker. verified_by is not set: a reviewed tier "
-                         "counts as resolved only when literature-confirmed.")
+                         "counts as resolved only when literature-confirmed." + (" Written argument on a certified problem: outside the checker's coverage." if tier == "certified" else ""))
         rec["binding"] = bind
     if notes:
         rec["notes"] = " ".join(notes)
@@ -628,6 +628,20 @@ def find_submission(gh, sid):
     return None
 
 
+REVIEW_CERT = "Written argument (expert review)"
+
+
+def by_review(tier, cert_type):
+    """True when a submission is decided by two maintainers rather than a checker: reviewed/reproducible tiers, and a
+    written argument on a certified problem (e.g. a proof that no object exists, which the frozen checker cannot test)."""
+    return tier in ("reviewed", "reproducible") or (tier == "certified" and cert_type == REVIEW_CERT)
+
+
+def review_route(issue, root):
+    f = C.parse_form(issue.get("body"), [x[1] for x in I.SPEC["submission"]])
+    return by_review(tier_of(issue, root), f.get("Certificate type", "").strip())
+
+
 def tier_of(issue, root):
     """Verification tier of the problem a submission issue names (from its form), or None."""
     f = C.parse_form(issue.get("body"), [x[1] for x in I.SPEC["submission"]])
@@ -671,7 +685,7 @@ def handle(event_name, event, gh, root=C.ROOT, repo=None, now=None, dispatch=Non
             return "ignored"
         if cmd == "revoke":
             return do_revoke(issue, gh, root, actor, now, arg)
-        if cmd == "approve" and tier_of(issue, root) in ("reviewed", "reproducible"):
+        if cmd == "approve" and review_route(issue, root):
             res = record_approval(issue, gh, actor, event["comment"], repo)
             if (PASS_LABEL in C.labels_of(issue) and can_write(gh, actor) and not active_record(root, C.issue_id(issue))[1]
                     and len(approvers(gh, issue, repo)[0]) >= 2):

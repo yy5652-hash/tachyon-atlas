@@ -49,6 +49,8 @@ def lease_state(issue, comments, release_forms, now):
     for c in comments:
         if c["user"]["login"] != claimant:
             continue
+        if c.get("updated_at") and C.parse_ts(c["updated_at"]) - C.parse_ts(c["created_at"]) > dt.timedelta(minutes=1):
+            continue   # edited later: an edit must not back-date a heartbeat or a release
         cmd, text = command(c["body"])
         if cmd:
             events.append((C.parse_ts(c["created_at"]), cmd, text, "comment"))
@@ -90,15 +92,15 @@ def release_forms_for(gh, claims_by_num, claims_by_id):
     out = {}
     for r in gh.list_issues(label="release"):
         f = C.parse_form(r.get("body"), [x[1] for x in SPEC["release"]])
-        _, _, p = validate("release", f, {f.get("Problem id", "").strip(): 1})
+        errs, _, p = validate("release", f, {f.get("Problem id", "").strip(): 1})
         ref = p.get("claim_ref")
-        if not ref:
+        if errs or not ref or "needs:fields" in C.labels_of(r):
             continue
         num = ref[1] if ref[0] == "number" else claims_by_id.get(ref[1])
         if num in claims_by_num:
             out.setdefault(num, []).append({"author": r["user"]["login"], "created_at": r["created_at"],
                                             "failed_routes": f.get("Failed routes", ""), "reason": f.get("Reason", ""),
-                                            "number": r["number"]})
+                                            "number": r["number"], "problem": f.get("Problem id", "").strip()})
     return out
 
 
@@ -108,12 +110,26 @@ def all_leases(gh, now):
     by_num = {i["number"]: i for i in cl}
     by_id = {C.issue_id(i): i["number"] for i in cl if C.issue_id(i)}
     rels = release_forms_for(gh, by_num, by_id)
+    verified = {}   # (author, problem) -> [(created_at, SUB id)] for submissions a maintainer marked check_passed
+    for sub in gh.list_issues(label="submission"):
+        if "status:check_passed" in C.labels_of(sub):
+            sf = C.parse_form(sub.get("body"), [x[1] for x in SPEC["submission"]])
+            verified.setdefault((sub["user"]["login"], sf.get("Problem id", "").strip()), []).append((C.parse_ts(sub["created_at"]), C.issue_id(sub) or f"#{sub['number']}"))
     out = []
     for i in sorted(cl, key=lambda x: x["number"]):
         f = C.parse_form(i.get("body"), [x[1] for x in SPEC["claim"]])
         pid = f.get("Problem id", "").strip()
         comments = gh.list_comments(i["number"])
-        rec = lease_state(i, comments, rels.get(i["number"], []), now)
+        forms = [x for x in rels.get(i["number"], []) if x.get("problem") == pid]
+        rec = lease_state(i, comments, forms, now)
+        if rec["status"] == "active":
+            done = [v for v in verified.get((rec["claimant"], pid), []) if v[0] >= C.parse_ts(rec["since"])]
+            if done:
+                t, sid = min(done)
+                rec.update({"status": "released", "released_at": C.iso(max(t, C.parse_ts(rec["since"]))),
+                            "release_reason": f"result verified ({sid})", "failed_routes": ""})
+        if "lease:rejected" in C.labels_of(i):
+            rec["_rejected"] = True
         rec.update({"id": C.issue_id(i) or "", "issue": i["number"], "url": i.get("html_url", ""), "problem": pid,
                     "who": f.get("Who", "").strip()[:80], "agent_model": f.get("Agent and model", "").strip()[:80]})
         out.append(rec)
@@ -130,6 +146,10 @@ def apply_limit(recs):
     Pure and deterministic, like lease_state."""
     kept = []
     for rec in sorted(recs, key=lambda r: r["issue"]):
+        if rec.pop("_rejected", False):     # once rejected, always rejected: later history cannot re-admit it
+            rec.update({"status": "rejected", "release_reason": f"over the limit of {C.MAX_ACTIVE_CLAIMS} active claims per account"})
+            rec.pop("released_at", None)
+            continue
         t = C.parse_ts(rec["since"])
         held = [k for k in kept if k["claimant"] == rec["claimant"] and C.parse_ts(k["since"]) <= t < _lease_end(k)]
         if len(held) >= C.MAX_ACTIVE_CLAIMS:

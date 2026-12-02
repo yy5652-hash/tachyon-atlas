@@ -546,5 +546,16 @@ class TestIgnored(unittest.TestCase):
                                                  "sender": {"login": "maint"}}, e.gh, root=e.root, repo=REPO), "ignored")
 
 
+
+
+class TestReviewRoute(unittest.TestCase):
+    def test_written_argument_on_certified_goes_to_review(self):
+        import records as R
+        self.assertTrue(R.by_review("certified", R.REVIEW_CERT))
+        self.assertFalse(R.by_review("certified", "Exact certificate"))
+        self.assertFalse(R.by_review("lean", R.REVIEW_CERT))
+        self.assertTrue(R.by_review("reviewed", "None"))
+
+
 if __name__ == "__main__":
     unittest.main()

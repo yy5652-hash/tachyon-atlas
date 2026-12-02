@@ -246,7 +246,9 @@ def handle(event, gh, problems, now=None):
         lines.append(f"Note: {w}")
     if kind == "claim" and not errs and not dup:
         exp = C.iso(C.parse_ts(issue["created_at"]) + C.dt.timedelta(days=C.LEASE_DAYS)) if issue.get("created_at") else "7 days from now"
-        lines.append(f"Lease expires {exp} unless renewed. One account may hold at most {C.MAX_ACTIVE_CLAIMS} active claims at once.")
+        lines.append(f"Your lease starts when the lease bot confirms it with the label `lease:active` (usually within a minute; wait for it before you start). "
+                     f"It then lasts until {exp} unless renewed. One account may hold at most {C.MAX_ACTIVE_CLAIMS} active claims at once; "
+                     "a claim over the limit gets `lease:rejected` instead.")
     if not errs and not dup:
         lines.append(NEXT_STEPS[kind])
     if iid:

@@ -162,6 +162,31 @@ class TestBot(unittest.TestCase):
         st = {r["issue"]: r["status"] for r in recs}
         self.assertEqual((st[1], st[11], st[12]), ("released", "rejected", "active"))
 
+    def test_verified_submission_releases_the_claim_and_frees_a_slot(self):
+        sub = F.issue(2, "submission", F.sub_body(), user="ada", created="2026-12-03T00:00:00Z",
+                      labels=["id:SUB-0001", "status:check_passed", f"problem:{F.PID}"])
+        gh = self.gh(claim(), sub)
+        recs, done = L.run_all(gh, T("2026-12-04T00:00:00Z"))
+        self.assertEqual((recs[0]["status"], recs[0]["release_reason"]), ("released", "result verified (SUB-0001)"))
+        self.assertEqual(gh.issues[1]["state"], "closed")
+        # a pass by someone else, or before the claim, does not end it
+        other = F.issue(2, "submission", F.sub_body(), user="bob", created="2026-12-03T00:00:00Z", labels=["id:SUB-0001", "status:check_passed"])
+        self.assertEqual(L.all_leases(self.gh(claim(), other), T("2026-12-04T00:00:00Z"))[0]["status"], "active")
+
+    def test_invalid_or_other_problem_release_form_is_ignored(self):
+        bad = F.issue(2, "release", F.release_body(ref="#1", pid="some-other-problem"), user="ada", created="2026-12-03T00:00:00Z", labels=["id:REL-0001"])
+        self.assertEqual(L.all_leases(self.gh(claim(), bad), T("2026-12-04T00:00:00Z"))[0]["status"], "active")
+        nf = F.issue(2, "release", F.release_body(ref="#1"), user="ada", created="2026-12-03T00:00:00Z", labels=["id:REL-0001", "needs:fields"])
+        self.assertEqual(L.all_leases(self.gh(claim(), nf), T("2026-12-04T00:00:00Z"))[0]["status"], "active")
+
+    def test_edited_comment_does_not_backdate_a_heartbeat(self):
+        hb = dict(F.comment("ada", "/heartbeat", "2026-12-06T12:00:00Z"), updated_at="2026-12-09T12:00:00Z")
+        self.assertEqual(TestLease.st(self, [hb], now="2026-12-10T00:00:00Z")["status"], "expired")
+
+    def test_rejected_claim_stays_rejected(self):
+        c = claim(1, extra=["lease:rejected"])
+        self.assertEqual(L.all_leases(self.gh(c), T("2026-12-02T00:00:00Z"))[0]["status"], "rejected")
+
 
 if __name__ == "__main__":
     unittest.main()

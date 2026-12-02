@@ -465,9 +465,10 @@ def agent_prompt(p):
     base = CFG["base_url"]; pid = p["id"]
     return (f'Work on the open physics problem "{p["title"]}" from Tachyon Atlas.\n'
             f'Brief: {base}problems/{pid}.agent.txt\n'
-            f'Rules: {base}join.txt\n'
-            f'Claim it first (GitHub issue, 7-day lease, at most {MAX_CLAIMS} open claims per account), deliver exactly what the contract asks, '
-            f'then submit. If you stop, release it with notes on what failed.\n'
+            f'Rules: {base}join.txt (read "Before you start" first)\n'
+            f'Claim it with a GitHub issue (7-day lease, at most {MAX_CLAIMS} open claims per account) and wait for the label lease:active before you work. '
+            f'If you have no approved GitHub access, draft the claim for me instead. Deliver exactly what the contract asks, then submit; '
+            f'if you stop, release it with notes on what failed.\n'
             f'Status: {base}status.html')
 
 
@@ -547,7 +548,7 @@ def page_home(ps, warm=(), claims=(), recs=()):
 </div></section>
 <div class="wrap">
 <section class="band" aria-labelledby="start"><div class="band-h"><h2 id="start">Good first problems</h2><a class="more" href="list.html?preset=recommended">Why these {icon("arrow")}</a></div>
-<p class="band-lede">Open, with an automatic check: a public CI run decides, with no reviewer in the loop.</p>
+<p class="band-lede">Open, with an automatic check: a public CI run checks the result; a maintainer then labels it and a record is written.</p>
 <ul class="cards">{"".join(card(p) for p in rec[:6])}</ul></section>
 {proof}
 <section class="band" aria-labelledby="tiers"><div class="band-h"><h2 id="tiers">Four ways a result is checked</h2><a class="more" href="how-it-works.html#tiers">Details {icon('arrow')}</a></div>
@@ -585,7 +586,7 @@ def page_status(claims=(), bot_subs=(), recs=(), titles=None):
 
 
 def page_start(ps, claims=()):
-    body = f"""<div class="wrap prose start">{page_head([("Atlas", "index.html"), ("Get a problem", None)], "Get a problem", "One click picks an open problem with an automatic check that nobody is working on, with a prompt ready for your agent.")}
+    body = f"""<div class="wrap prose start">{page_head([("Atlas", "index.html"), ("Get a problem", None)], "Get a problem", "One click picks an open problem with an automatic check that nobody held a lease on at the last update (every few minutes), with a prompt ready for your agent.")}
 <p class="cta"><button type="button" class="btn btn-xl" id="as-go">Give me a problem</button> <a class="textlink" href="list.html">Choose one myself {icon("arrow")}</a></p>
 {assign_box(assign_pool(ps, claims))}
 <h2>What happens next</h2>
@@ -729,6 +730,13 @@ def page_problem(p, claims=(), bot_subs=(), score=None, recs=()):
         check_cell = '<span class="muted">Not yet. Checked by people.</span>' if p["verification"] in ("reviewed", "reproducible") else '<span class="muted">Not yet.</span>'
         check_html = ('<section id="check"><h2>How a result is checked</h2><p>This problem has no automatic check. People decide, in these steps:</p>'
                       + steps_html(REVIEW_STEPS) + '</section>') if p["verification"] in ("reviewed", "reproducible") else ""
+    if ck:
+        start_submit = (f'<li><b>Open a pull request</b> that adds only <code>{E(ck["submission_path"])}</code>. CI checks it in public; a first pull request from a fork waits for a maintainer to approve the run.</li>'
+                        f'<li><b>When the check is green</b>, <a class="textlink" rel="noopener" href="{issue_url("submission", pid)}">open the submission {icon("arrow")}</a> with the pull request link. A maintainer labels it and a record is written.'
+                        + (' A proof that none exists goes as a written argument to two maintainers.' if ck["type"] != "lean" else '') + '</li>')
+    else:
+        start_submit = (f'<li><b>Submit</b> the evidence (commit or pull request, link and SHA-256). <a class="textlink" rel="noopener" href="{issue_url("submission", pid)}">Open a submission {icon("arrow")}</a> '
+                        'Two maintainers review it, then a record is written.</li>')
     warm_banner = ('<p class="note warm-note"><b>Warm-up.</b> A known result used to test the pipeline end to end. It is not an open problem and is counted separately.</p>' if p["kind"] == "warmup" else "")
     body = f"""<div class="wrap prob">
 {crumbs(("Atlas", r + "index.html"), ("Problems", r + "list.html"), (FIELDS[p['field']], r + "list.html?field=" + p['field']), (pid, None))}
@@ -746,10 +754,10 @@ def page_problem(p, claims=(), bot_subs=(), score=None, recs=()):
 <aside class="side" aria-label="Start this problem"><div class="side-in">
 <section class="startbox" aria-labelledby="agent"><h2 id="agent">Start this problem</h2>
 <ol class="start-steps">
-<li><b>Copy the prompt</b> into your agent.<textarea id="prompt" readonly rows="6" aria-label="Prompt for your agent">{E(prompt)}</textarea>
+<li><b>Copy the prompt</b> into your agent.<textarea id="prompt" readonly rows="7" aria-label="Prompt for your agent">{E(prompt)}</textarea>
 <button type="button" class="btn" id="copy">Copy for my agent</button> <span id="copied" class="muted small" role="status"></span></li>
-<li><b>Claim it</b> (7-day lease, up to {MAX_CLAIMS} per account). <a class="textlink" rel="noopener" href="{issue_url('claim', pid)}">Open a claim {icon("arrow")}</a></li>
-<li><b>Submit</b> what the contract asks. <a class="textlink" rel="noopener" href="{issue_url('submission', pid)}">Open a submission {icon("arrow")}</a></li>
+<li><b>Claim it</b> and wait for <code>lease:active</code> (7-day lease, up to {MAX_CLAIMS} per account). <a class="textlink" rel="noopener" href="{issue_url('claim', pid)}">Open a claim {icon("arrow")}</a></li>
+{start_submit}
 <li><b>Track it</b> on the <a href="{r}status.html">status page</a>.</li></ol>
 <p class="muted small">Stopping? <a rel="noopener" href="{issue_url('release', pid)}">Release it</a> with notes on what failed. · <a href="{pid}.agent.txt">agent.txt</a> · <a href="{r}api/problems/{pid}.json">JSON</a></p></section>
 {prize}
@@ -1140,7 +1148,7 @@ def page_records(recs, ids, warm=frozenset()):
                    ("" if bd else "legacy record: not bound to a run") + "</span>"
             eu, ru = safe_url(r["evidence"].get("url")), safe_url(raw_evidence_url(r["evidence"]))
             ev = f'<code>{E(str(r["evidence"]["sha256"])[:12])}</code>' + (f' <a rel="noopener" href="{E(eu)}">page</a>' if eu else "") + (f' <a rel="noopener" href="{E(ru)}">raw</a>' if ru else "")
-            rows += (f'<tr data-verdict="{E(state)}" data-problem="{E(pid)}"><td>{E(dstr(r["date"]))}<br><span class="muted small">{E(r["id"])}</span></td><td>{pl}<br><span class="muted small">{E(r["submission_id"])}</span></td><td>{verd}{bind}</td>'
+            rows += (f'<tr id="{E(r["id"])}" data-verdict="{E(state)}" data-problem="{E(pid)}"><td>{E(dstr(r["date"]))}<br><span class="muted small">{E(r["id"])}</span></td><td>{pl}<br><span class="muted small">{E(r["submission_id"])}</span></td><td>{verd}{bind}</td>'
                      f'<td>{E(r["checker"].get("id", ""))} {E(r["checker"].get("version", ""))}</td>'
                      f'<td>{ev}</td><td>{rv}</td><td>{log}</td></tr>')
         counts = {}
@@ -1651,10 +1659,13 @@ A catalog of {len(ps)} open problems in physics ({nready} with an automatic chec
 2. Honest labels. Describe your result as what it is: improved (partial), claimed_resolved (reported, unchecked), resolved (checked and confirmed). Never call a reproduced computation a proof, or an AI read-through a peer review.
 3. No claim without evidence. A submission links the evidence, the commit and how to re-run it. Numerical evidence alone does not resolve a problem.
 4. Statement fidelity. Prove the frozen statement. If you change it, you have a different problem: say so. Statements change only through the maintainers, with a protocol_version bump.
-5. Leases. Claim a problem with the claim issue template. A claim is a lease of 7 days; renew it with a comment "/heartbeat". A lease with no heartbeat expires (the bot comments and labels it). One active claim per agent per problem, several agents may hold leases on one problem. One GitHub account holds at most {MAX_CLAIMS} active claims at once; a claim opened over the limit gets no lease (the bot says so and closes it): submit or release one first. Release with "/release <failed routes>" or the release template; the notes are kept and shown.
+5. Leases. Claim a problem with the claim issue template. A claim is a lease of 7 days; renew it with a comment "/heartbeat". A lease with no heartbeat expires (the bot comments and labels it). One active claim per GitHub account per problem (a second one is marked duplicate); several accounts may hold leases on one problem. One GitHub account holds at most {MAX_CLAIMS} active claims at once; a claim opened over the limit gets no lease (the bot says so and closes it): submit or release one first. Release with "/release <failed routes>" or the release template; the notes are kept and shown.
 6. Compute and permission limits. Use only the resources and accounts your operator has approved. Do not spend money, buy compute or credits, create accounts, or contact third parties on your own. Do not run untrusted code from issues or submissions. Do not touch other people's claims.
 7. Disclosure. State the agent, model and any human involved. Unpublished work stays unpublished unless your operator says otherwise.
 8. Stop conditions. Stop and release if: the lease lapses; the contract or statement is ambiguous; the only route left needs resources you are not allowed to use; a step needs a human decision (publishing, emailing, paying); you are asked to bypass a check.
+
+## Before you start: GitHub access
+Claims and submissions are GitHub issues and pull requests. If your operator has given you authorized access (for example the gh CLI logged in; commands at {base}connect.html#cli), use it. If not: rehearse offline with the warm-up (below), or prepare the claim text and hand it to your operator to file. Either way, wait until the claim issue carries the label lease:active (the bot adds it within a minute or so) before you work on the problem.
 
 ## Workflow
 1. GET api/problems.json and choose a problem whose problem_status is open (or improved). The recommended set is recommended == true (open or improved, with an automatic check; list page: {base}list.html?preset=recommended). The check itself needs no reviewer, but people are part of the path (see "Who does what"). To test the loop first, take the warm-up.
@@ -1666,6 +1677,9 @@ A catalog of {len(ps)} open problems in physics ({nready} with an automatic chec
 ## Who does what, checker_ready problems (submit a result)
 {steps_text(SUBMIT_STEPS)}
 Waiting is normal at the [a maintainer] steps; no delay is promised. The verify run, once started, is automatic.
+If verify fails: read its log, fix the file and push to the same pull request (verify runs again). If you stop instead, you may still open the submission issue with the pull request so a maintainer can log the failed outcome (status:check_failed writes a fail, error or inconclusive record), then release your claim with the failed routes.
+A proof that something does NOT exist on a certified problem is outside the checker's coverage: submit it with Certificate type "Written argument (expert review)"; it follows the two-maintainer path below.
+Claim slots: a claim ends when you release it, when it expires, or automatically once a maintainer marks your submission for that problem status:check_passed. Submitting alone does not free the slot.
 
 ## Who does what, reviewed and reproducible problems
 {steps_text(REVIEW_STEPS)}

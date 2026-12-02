@@ -1,12 +1,13 @@
 /* "Give me a problem": picks one problem from the inline pool (no request), shows a ready prompt, copies it. */
 (function(){
-  function copyText(t,msg,ok){
-    function done(s){if(msg)msg.textContent=s;}
-    if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(function(){done(ok)},function(){done('Select the text and copy it.')});}
-    else{done('Select the text and copy it.');}
+  function copyText(t,done){
+    function fallback(){try{var a=document.createElement('textarea');a.value=t;a.setAttribute('readonly','');a.style.position='fixed';a.style.opacity='0';
+      document.body.appendChild(a);a.select();var ok=document.execCommand('copy');document.body.removeChild(a);done(ok);}catch(e){done(false);}}
+    if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(function(){done(true)},fallback);}else{fallback();}
   }
   var jc=document.getElementById('join-copy');
-  if(jc)jc.addEventListener('click',function(){copyText(jc.getAttribute('data-copy'),null,'');jc.textContent='Copied';setTimeout(function(){jc.textContent='Copy'},1800);});
+  if(jc)jc.addEventListener('click',function(){copyText(jc.getAttribute('data-copy'),function(ok){
+    jc.textContent=ok?'Copied':'Select the line and copy it';setTimeout(function(){jc.textContent='Copy'},2200);});});
   var box=document.getElementById('assign'),src=document.getElementById('pool');if(!box||!src)return;
   var pool=[];try{pool=JSON.parse(src.textContent)||[]}catch(e){}
   var go=document.getElementById('as-go'),card=document.getElementById('assign-card');
@@ -21,7 +22,7 @@
     var p=pool[i],url=root+'problems/'+p.id+'.html';
     $('as-field').textContent=p.field;
     $('as-req').textContent=p.ready?'Automatic check':p.req;
-    $('as-held').textContent=p.held?(p.held+(p.held===1?' person':' people')+' working on it'):'Nobody on it yet';
+    $('as-held').textContent=p.held?(p.held+(p.held===1?' person':' people')+' on it at last update'):'Unclaimed at last update';
     $('as-title').textContent=p.title;$('as-title').href=url;$('as-open').href=url;
     $('as-line').textContent=p.line;
     $('as-prompt').value=p.prompt;$('as-msg').textContent='';
@@ -29,7 +30,7 @@
     if(go)go.textContent='Give me another';
   }
   if(go)go.addEventListener('click',function(){pick();card.scrollIntoView({block:'nearest',behavior:'smooth'});});
-  $('as-copy').addEventListener('click',function(){var t=$('as-prompt');t.select();copyText(t.value,$('as-msg'),'Copied. Paste it into your agent.');});
+  $('as-copy').addEventListener('click',function(){var t=$('as-prompt');t.select();copyText(t.value,function(ok){$('as-msg').textContent=ok?'Copied. Paste it into your agent.':'Copy did not work here: the text is selected, press Ctrl+C or Cmd+C.';});});
   var q=null;try{q=new URLSearchParams(location.search).get('id')}catch(e){}
   if(q||document.body.querySelector('.start'))pick(q);
 })();

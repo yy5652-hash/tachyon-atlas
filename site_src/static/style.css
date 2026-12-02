@@ -470,3 +470,5 @@ ol.owners{padding-left:1.3em}ol.owners li{margin:.35em 0}ol.owners b{font-weight
 .feed li{display:grid;grid-template-columns:6.5rem 1fr;gap:2px var(--s3);padding:10px 0;border-bottom:1px solid var(--line)}
 .feed time{font:500 .8rem var(--mono);color:var(--muted);padding-top:3px}
 .feed li>a{grid-column:2}
+
+@media (max-width:899px){#menu-links{max-height:calc(100vh - 64px);max-height:calc(100dvh - 64px);overflow-y:auto}}
