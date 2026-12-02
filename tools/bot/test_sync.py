@@ -19,6 +19,14 @@ class TestSync(unittest.TestCase):
         subs, claims, _ = S.run(gh, PROBLEMS, T(now))
         return gh, subs["submissions"], claims["claims"]
 
+    def test_unlabelled_issue_with_kind_title_is_recovered(self):
+        bare = F.issue(5, "submission", F.sub_body())
+        bare["labels"] = []          # filed without the form: no kind label, and the opened event was dropped
+        gh, subs, _ = self.data(bare)
+        self.assertIn("submission", C.labels_of(gh.issues[5]))
+        self.assertTrue(any(l.startswith("id:SUB-") for l in C.labels_of(gh.issues[5])))
+        self.assertEqual([x["issue"] for x in subs], [5])
+
     def test_submission_record_fields(self):
         _, subs, _ = self.data(sub())
         s = subs[0]

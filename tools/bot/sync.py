@@ -17,11 +17,20 @@ import intake as I  # noqa: E402
 
 
 def recover_ids(gh, problems):
-    """Replay intake for issues that carry a kind label but no id: label (a dropped or superseded run)."""
+    """Replay intake for issues that never got an id: label (a dropped or superseded run). That covers issues with a
+    kind label, and open issues with no kind label whose title starts with a kind prefix such as "[submission]"
+    (GitHub occasionally drops the `opened` event, and an issue filed without the form has no label to trigger on)."""
+    seen = set()
     for kind in I.SPEC:
         for i in gh.list_issues(label=kind):
             if not C.issue_id(i):
+                seen.add(i["number"])
                 I.handle({"action": "opened", "issue": i, "sender": {"login": i["user"]["login"]}}, gh, problems)
+    for i in gh.list_issues(state="open"):
+        if i["number"] in seen or C.issue_id(i) or any(k in C.labels_of(i) for k in I.SPEC):
+            continue
+        if any((i.get("title") or "").lower().startswith(C.KINDS[k][1].lower()) for k in I.SPEC if k in C.KINDS):
+            I.handle({"action": "opened", "issue": i, "sender": {"login": i["user"]["login"]}}, gh, problems)
 
 
 def submissions(gh, problems):

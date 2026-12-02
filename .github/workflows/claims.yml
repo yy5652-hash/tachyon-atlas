@@ -8,7 +8,7 @@ on:
   issue_comment:
     types: [created]
   schedule:
-    - cron: "17 4 * * *"
+    - cron: "17 * * * *"   # hourly: expires leases and repairs anything a dropped event missed
   workflow_dispatch:
 permissions:
   contents: write
