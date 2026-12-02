@@ -142,6 +142,26 @@ class TestBot(unittest.TestCase):
         recs = L.all_leases(self.gh(a, b, d), T("2026-12-02T00:00:00Z"))
         self.assertEqual([r["claimant"] for r in recs], ["ada", "bob"])
 
+    def test_eleventh_active_claim_is_rejected_then_allowed_after_release(self):
+        cs = [claim(i, "ada", created=f"2026-12-01T10:{i:02d}:00Z") for i in range(1, 12)]
+        gh = self.gh(*cs)
+        recs, done = L.run_all(gh, T("2026-12-02T00:00:00Z"))
+        self.assertEqual([r["status"] for r in recs].count("active"), 10)
+        self.assertEqual(recs[10]["status"], "rejected")
+        self.assertEqual(gh.issues[11]["state"], "closed")
+        self.assertIn(("CLM-0011", "rejected"), done)
+        self.assertTrue(any("10 active claims" in c["body"] for c in gh.issues[11]["comments"]))
+        # another account is not affected
+        self.assertEqual(L.apply_limit([dict(recs[0], claimant="bob", issue=99)])[0]["status"], "active")
+        # after one release, a new claim gets a lease
+        rc = F.comment("ada", "/release done", "2026-12-02T10:00:00Z")
+        gh.issues[1]["comments"].append(rc)
+        gh.issues[12] = claim(12, "ada", created="2026-12-02T11:00:00Z")
+        gh.issues[12].setdefault("comments", [])
+        recs, _ = L.run_all(gh, T("2026-12-02T12:00:00Z"))
+        st = {r["issue"]: r["status"] for r in recs}
+        self.assertEqual((st[1], st[11], st[12]), ("released", "rejected", "active"))
+
 
 if __name__ == "__main__":
     unittest.main()

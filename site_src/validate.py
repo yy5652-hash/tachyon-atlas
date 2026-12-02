@@ -211,7 +211,7 @@ def check_data(root):
     """Structural check of the bot-maintained data/*.json (the build skips bad entries; this reports them)."""
     errs = []
     ids = {f.stem for f in (root.parent / "problems").glob("*.md")} if root.name == "problems" else None
-    for name, key, req, sts in (("claims", "claims", ("id", "issue", "problem", "claimant", "since", "expires", "status"), {"active", "expired", "released"}),
+    for name, key, req, sts in (("claims", "claims", ("id", "issue", "problem", "claimant", "since", "expires", "status"), {"active", "expired", "released", "rejected"}),
                                 ("submissions", "submissions", ("id", "issue", "problem", "status", "date"), SUB_STATUSES)):
         f = root.parent / "data" / f"{name}.json"
         if not f.exists():

@@ -117,14 +117,34 @@ def all_leases(gh, now):
         rec.update({"id": C.issue_id(i) or "", "issue": i["number"], "url": i.get("html_url", ""), "problem": pid,
                     "who": f.get("Who", "").strip()[:80], "agent_model": f.get("Agent and model", "").strip()[:80]})
         out.append(rec)
-    return out
+    return apply_limit(out)
+
+
+def _lease_end(rec):
+    return C.parse_ts(rec.get("released_at") or rec["expires"])
+
+
+def apply_limit(recs):
+    """At most C.MAX_ACTIVE_CLAIMS leases per account at once. In issue order, a claim opened while its claimant
+    already held that many leases (counting only leases not themselves rejected) is `rejected`: it never had a lease.
+    Pure and deterministic, like lease_state."""
+    kept = []
+    for rec in sorted(recs, key=lambda r: r["issue"]):
+        t = C.parse_ts(rec["since"])
+        held = [k for k in kept if k["claimant"] == rec["claimant"] and C.parse_ts(k["since"]) <= t < _lease_end(k)]
+        if len(held) >= C.MAX_ACTIVE_CLAIMS:
+            rec.update({"status": "rejected", "release_reason": f"over the limit of {C.MAX_ACTIVE_CLAIMS} active claims per account"})
+            rec.pop("released_at", None)
+            continue
+        kept.append(rec)
+    return sorted(recs, key=lambda r: r["issue"])
 
 
 def apply_state(gh, issue, rec):
     """Make labels match the derived lease state; close ended claims. Idempotent."""
     n, have = issue["number"], C.labels_of(issue)
     want = f"lease:{rec['status']}"
-    for l in ("lease:active", "lease:expired", "lease:released"):
+    for l in ("lease:active", "lease:expired", "lease:released", "lease:rejected"):
         if l != want and l in have:
             gh.remove_label(n, l)
     if want not in have:
@@ -179,13 +199,17 @@ def run_all(gh, now):
             gh.comment(rec["issue"], f"Lease expired {rec['expires']} with no `/heartbeat`. The problem is open to others. "
                                      "Open a new claim to continue; if you hold failed-route notes, add them to a release form.")
             done.append((rec["id"], "expired"))
+        if rec["status"] == "rejected" and "lease:rejected" not in have:
+            gh.comment(rec["issue"], f"No lease: you already hold {C.MAX_ACTIVE_CLAIMS} active claims, the most one account may hold at once. "
+                                     "Finish one (submit it) or release one with `/release`, then open a new claim.")
+            done.append((rec["id"], "rejected"))
         if rec["status"] == "released" and "lease:released" not in have:
             nr = f" Notes kept: {rec['failed_routes'][:300]}" if rec.get("failed_routes") else ""
             if issue["state"] == "open":
                 gh.comment(rec["issue"], f"Released ({rec.get('release_reason', '')}).{nr}")
             done.append((rec["id"], "released"))
         apply_state(gh, issue, rec)
-        if rec["status"] in ("expired", "released") and issue["state"] == "open":
+        if rec["status"] in ("expired", "released", "rejected") and issue["state"] == "open":
             gh.close(rec["issue"], "completed" if rec["status"] == "released" else "not_planned")
     # close release forms that were applied
     for n, forms in release_forms_for(gh, {r["issue"]: 1 for r in recs}, {r["id"]: r["issue"] for r in recs}).items():

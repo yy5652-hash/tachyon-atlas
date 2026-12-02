@@ -3,7 +3,7 @@
 The bots run in GitHub Actions with the GITHUB_TOKEN. Everything they read from an issue is untrusted text:
 it is parsed, validated, and never executed or interpolated into a shell. IDs and statuses live in labels:
   id:SUB-0001   status:received|under_review|check_passed|check_failed|rejected|withdrawn
-  problem:<id>  needs:fields  duplicate  lease:active|expired|released
+  problem:<id>  needs:fields  duplicate  lease:active|expired|released|rejected
 Only maintainers can set labels, so labels are the trusted channel; issue bodies are not.
 """
 import datetime as dt
@@ -17,6 +17,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 LEASE_DAYS = 7
+SITE = "https://tachyonatlas.com/"
+MAX_ACTIVE_CLAIMS = 10   # per GitHub account at any one time; a claim over the limit gets no lease
 STATUSES = ("received", "under_review", "check_passed", "check_failed", "rejected", "withdrawn")
 KINDS = {  # kind label -> (ID prefix, title prefix)
     "submission": ("SUB", "[submission]"),

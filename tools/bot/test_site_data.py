@@ -262,12 +262,27 @@ class TestPages(unittest.TestCase):
             self.assertIn(needle, html, needle)
         self.assertNotIn("without waiting for a reviewer", html)
 
+    def test_assign_pool_skips_held_problems_and_prompt_is_ready(self):
+        p = {"id": "a", "title": "A", "field": "other", "tags": [], "status": "open", "verification": "lean", "verified_by": "none", "difficulty": 5,
+             "points": 5, "checker_ready": True, "kind": "open", "added": "2026-01-01", "prize": None, "contract": "Prove it."}
+        q = dict(p, id="b", title="B")
+        held = [{"problem": "a", "status": "active", "expires": "2999-01-01T00:00:00Z", "claimant": "x", "since": "2026-01-01T00:00:00Z", "id": "CLM-0001"}]
+        pool = B.assign_pool([p, q], held)
+        self.assertEqual([x["id"] for x in pool], ["b"])
+        self.assertIn("problems/b.agent.txt", pool[0]["prompt"])
+        self.assertIn(f"at most {B.MAX_CLAIMS} open claims", pool[0]["prompt"])
+        # everything held: fall back to all recommended rather than an empty button
+        held.append(dict(held[0], problem="b"))
+        self.assertEqual(len(B.assign_pool([p, q], held)), 2)
+        self.assertIn('id="pool"', B.assign_box(pool))
+        self.assertNotIn("</script><", B.assign_box([dict(pool[0], title="</script><b>")]).split('id="pool">')[1].split("</script>")[0])
+
     def test_list_page_has_the_recommended_preset(self):
         p = {"id": "a", "title": "A", "field": "other", "tags": [], "status": "open", "verification": "lean", "verified_by": "none", "difficulty": 5,
              "points": 5, "checker_ready": True, "kind": "open", "added": "2026-01-01", "prize": None}
         html = B.page_list([p, dict(p, id="b", checker_ready=False)])
-        self.assertIn('id="preset-rec"', html)
-        self.assertIn("Recommended (1)", html)
+        self.assertIn('data-key="scope"', html)
+        self.assertIn('data-v="rec" aria-pressed="false">Recommended <span class="n">1</span>', html)
         self.assertIn('data-rec="1"', html)
         self.assertIn('data-rec="0"', html)
         js = (B.SRC / "static" / "list.js").read_text()

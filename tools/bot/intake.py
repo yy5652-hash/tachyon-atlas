@@ -246,9 +246,11 @@ def handle(event, gh, problems, now=None):
         lines.append(f"Note: {w}")
     if kind == "claim" and not errs and not dup:
         exp = C.iso(C.parse_ts(issue["created_at"]) + C.dt.timedelta(days=C.LEASE_DAYS)) if issue.get("created_at") else "7 days from now"
-        lines.append(f"Lease expires {exp} unless renewed.")
+        lines.append(f"Lease expires {exp} unless renewed. One account may hold at most {C.MAX_ACTIVE_CLAIMS} active claims at once.")
     if not errs and not dup:
         lines.append(NEXT_STEPS[kind])
+    if iid:
+        lines.append(f"Track it: {C.SITE}status.html?id={iid}")
     lines.append("This is an automated acknowledgement. It does not verify or endorse anything.")
     gh.upsert_comment(n, MARK, "\n\n".join(lines))
     return f"{iid}: " + ("duplicate" if dup else "needs fields" if errs else "ok")

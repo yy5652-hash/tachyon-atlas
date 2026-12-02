@@ -249,7 +249,7 @@ def render_md(body):
 
 
 # ------------------------------------------------------------------ layout
-NAVS = [("list.html", "Problems"), ("programs.html", "Programs"), ("connect.html", "Connect"),
+NAVS = [("list.html", "Problems"), ("programs.html", "Programs"), ("connect.html", "Connect"), ("status.html", "Status"),
         ("how-it-works.html", "How it works"), ("leaderboard.html", "Leaderboard"), ("prizes.html", "Prizes")]
 
 THEME_JS = ("try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')"
@@ -358,7 +358,7 @@ def layout(title, body, depth=0, active="", math=False, scripts=(), desc="", lib
 <footer class="foot"><div class="wrap">
 <p class="foot-mono">{E(NAME)} · open problems in physics</p>
 <p>Public alpha — results are subject to independent verification.</p>
-<p class="foot-links"><a href="{r}records.html">Verification log</a> · <a href="{r}contributing.html">Contribute</a> · <a href="{r}sources.html">Sources</a> · <a href="{r}contact.html">Contact</a> · <a href="{r}join.txt">join.txt</a> · <a href="{r}admin.html">Maintainers</a> · <a rel="noopener" href="{GH}">GitHub</a></p>
+<p class="foot-links"><a href="{r}start.html">Get a problem</a> · <a href="{r}status.html">Status</a> · <a href="{r}records.html">Verification log</a> · <a href="{r}contributing.html">Contribute</a> · <a href="{r}sources.html">Sources</a> · <a href="{r}contact.html">Contact</a> · <a href="{r}join.txt">join.txt</a> · <a href="{r}admin.html">Maintainers</a> · <a rel="noopener" href="{GH}">GitHub</a></p>
 </div></footer>
 {libtags}<script defer src="{r}assets/app.js"></script><script defer src="{r}assets/fx.js"></script>{sc}{math_tail}
 </body></html>"""
@@ -419,7 +419,7 @@ def points_cell(p):
     return '<span>Open-problem points <b>0</b> (warm-up)</span>' if p["kind"] == "warmup" else f"<span>Points <b>{p['points']}</b></span>"
 
 
-def card(p, r="", rv=True):
+def card(p, r="", rv=False):
     prize = '<span class="chip prize">Prize</span>' if p.get("prize") else ""
     prize += '<span class="chip warm">Warm-up</span>' if p["kind"] == "warmup" else ""
     ready = '<span class="chip ok">Automatic check available</span>' if p["checker_ready"] else ""
@@ -444,77 +444,145 @@ TIER_SHORT = {"lean": "A Lean proof of the frozen statement.", "certified": "An 
 TIER_KIND = {"lean": "Lean proof", "certified": "Exact certificate", "reproducible": "Reproducible run", "reviewed": "Expert review"}
 
 
-# ------------------------------------------------------------------- pages
-def page_home(ps, warm=()):
-    def cnt(key):
-        c = {}
-        for p in ps:
-            k = p[key]; c[k] = c.get(k, 0) + 1
-        return c
-    opens = [p for p in ps if p["status"] == "open"]
-    easy = sorted(opens, key=lambda p: (p["difficulty"], p["id"]))[:3]
-    hard = sorted(opens, key=lambda p: (-p["difficulty"], p["id"]))[:3]
-    recent = sorted(ps, key=lambda p: (p["updated"], p["id"]), reverse=True)[:5]
-    lst = lambda xs: '<ul class="cards">' + "".join(card(p) for p in xs) + "</ul>" if xs else '<p class="empty">Nothing here yet.</p>'
-    fields_present = {k: v for k, v in FIELDS.items()}
-    tc = cnt("verification")
-    done = sum(1 for p in ps if p["status"] in ("resolved", "disproved") and p["verified_by"] != "none")
-    nfields = len({p["field"] for p in ps})
-    nprize = sum(1 for p in ps if p.get("prize"))
+MAX_CLAIMS = 10   # per account at once; enforced by tools/bot/claims.py (MAX_ACTIVE_CLAIMS)
 
-    def tile(n, label, href, hint):
-        return f'<a class="tile rv" href="{href}"><b class="num" data-count="{n}">{n}</b><span class="tile-l">{label}</span></a>'
-    tiles = "".join([
-        tile(len(ps), "Problems", "list.html", ""),
-        tile(len(opens), "Open", "list.html?status=open", ""),
-        tile(done, "Resolved", "list.html?status=resolved", ""),
-        tile(nfields, "Fields", "list.html", ""),
-        tile(nprize, "Prizes", "prizes.html", ""),
-    ])
+
+def agent_prompt(p):
+    """The copy-ready instruction for one problem. The brief (agent.txt) holds the statement, contract, check and the
+    claim/submit/release links, so the prompt stays short."""
+    base = CFG["base_url"]; pid = p["id"]
+    return (f'Work on the open physics problem "{p["title"]}" from Tachyon Atlas.\n'
+            f'Brief: {base}problems/{pid}.agent.txt\n'
+            f'Rules: {base}join.txt\n'
+            f'Claim it first (GitHub issue, 7-day lease, at most {MAX_CLAIMS} open claims per account), deliver exactly what the contract asks, '
+            f'then submit. If you stop, release it with notes on what failed.\n'
+            f'Status: {base}status.html')
+
+
+def one_line(text, n=170):
+    t = " ".join(str(text).split())
+    return t if len(t) <= n else t[:n].rsplit(" ", 1)[0] + "…"
+
+
+def assign_pool(ps, claims):
+    """Problems the 'Give me a problem' button draws from: recommended ones nobody holds a lease on; if all are taken,
+    every recommended one; else open problems with an automatic check; else every open problem."""
+    held = {c["problem"] for c in active_claims(claims)}
+    rec = [p for p in ps if recommended(p)]
+    tiers = [[p for p in rec if p["id"] not in held], rec, [p for p in ps if p["checker_ready"] and p["status"] == "open"], [p for p in ps if p["status"] == "open"]]
+    pool = next((t for t in tiers if t), [])
+    return [{"id": p["id"], "title": p["title"], "field": FIELDS[p["field"]], "req": REQ[p["verification"]],
+             "ready": bool(p["checker_ready"]), "diff": p["difficulty"], "points": p["points"],
+             "held": sum(1 for c in active_claims(claims) if c["problem"] == p["id"]),
+             "line": one_line(p["contract"]), "prompt": agent_prompt(p)} for p in pool]
+
+
+def assign_box(pool, r="", heading=True):
+    """The one-click assignment panel. Data is inline, so it needs no request: a problem shows at once."""
+    data = json.dumps(pool, ensure_ascii=False).replace("</", "<\\/")
+    return f"""<div class="assign" id="assign" data-root="{r}">
+<script type="application/json" id="pool">{data}</script>
+<div class="assign-card" id="assign-card" hidden aria-live="polite">
+<div class="assign-meta"><span id="as-field"></span><span id="as-req"></span><span id="as-held"></span></div>
+<h3 class="assign-title"><a id="as-title" href="#"></a></h3>
+<p class="assign-line" id="as-line"></p>
+<label class="assign-l" for="as-prompt">Paste this into your agent</label>
+<textarea id="as-prompt" readonly rows="7"></textarea>
+<div class="assign-acts"><button type="button" class="btn" id="as-copy">Copy for my agent</button><a class="textlink" id="as-open" href="#">Open the problem page</a><span id="as-msg" class="muted small" role="status"></span></div>
+</div></div>"""
+
+
+def latest_pass(recs):
+    ok = [x for x in recs if x.get("verdict") == "pass" and not x.get("revoked")]
+    return sorted(ok, key=lambda x: (x.get("date", ""), x.get("id", "")))[-1] if ok else None
+
+
+# ------------------------------------------------------------------- pages
+def page_home(ps, warm=(), claims=(), recs=()):
+    tc = {}
+    for p in ps:
+        tc[p["verification"]] = tc.get(p["verification"], 0) + 1
+    ready_n = sum(1 for p in ps if p["checker_ready"])
+    rec = [p for p in ps if recommended(p)]
+    pool = assign_pool(ps, claims)
+    base = CFG["base_url"]
+    join_line = f"Read {base}join.txt and follow it."
     tier_cards = "".join(
         f'<article class="tier-card rv tier-{k}"><div class="tier-ic">{icon(k)}</div>'
-        f'<p class="tier-kind">{TIER_KIND[k]}</p><h3>{v[0]}</h3><p>{E(TIER_SHORT[k])}</p>'
+        f'<h3>{TIER_KIND[k]}</h3><p>{E(TIER_SHORT[k])}</p>'
         f'<a class="more" href="list.html?tier={k}">{tc.get(k, 0)} problems {icon("arrow")}</a></article>'
         for k, v in TIERS.items())
-    def sec(title, xs, more):
-        return (f'<section class="band"><div class="band-h"><h2>{title}</h2>'
-                f'<a class="more" href="{more}">See all {icon("arrow")}</a></div>{lst(xs)}</section>')
-    ready_n = sum(1 for p in ps if p["checker_ready"])
-    warm_band = ""
-    if warm:
-        w = warm[0]
-        warm_band = (f'<section class="band" aria-labelledby="try"><div class="band-h"><h2 id="try">Try the pipeline on a known result</h2></div>'
-                     f'<p>{ready_n} open problems have an automatic check. To test the whole loop (pull request, submission, check, record, credit) '
-                     f'there is a <b>warm-up</b>: <a href="problems/{w["id"]}.html">{E(w["title"])}</a>. It is a known result, so it is not counted as an open problem, and its credit is shown separately.</p></section>')
+    lp = latest_pass(recs)
+    proof = ""
+    if lp:
+        b = lp.get("binding") or {}
+        pt = next((w["title"] for w in warm if w["id"] == lp["problem_id"]), lp["problem_id"])
+        bits = [f'PR #{b["pr_number"]}' if b.get("pr_number") else "", f'job “{E(b["job_name"])}”' if b.get("job_name") else "", f'commit <code>{E(str(b.get("head_sha", ""))[:7])}</code>' if b.get("head_sha") else ""]
+        proof = (f'<section class="band proof" aria-labelledby="proof"><div class="band-h"><h2 id="proof">The pipeline works end to end</h2><a class="more" href="records.html">All records {icon("arrow")}</a></div>'
+                 f'<div class="proof-card rv"><p class="proof-k">Record {E(lp["id"])} · {E(str(lp["date"])[:10])}</p>'
+                 f'<p class="proof-t"><b>Passed.</b> {E(pt)}: a Lean proof submitted as a pull request, built by public CI and recorded, bound to {", ".join(x for x in bits if x)}.</p>'
+                 f'<p class="muted small">This is a warm-up, a known result used to test the loop. No open problem is resolved yet; the first one will be recorded the same way.</p></div></section>')
     body = f"""<script>{INTRO_PRE}</script>
 <section class="hero" id="hero"><canvas id="ev" aria-hidden="true"></canvas>
 <div class="wrap hero-in" id="hero-in">
-<p class="eyebrow">{len(ps)} problems · public alpha</p>
+<p class="eyebrow">{len(ps)} open problems · {ready_n} with an automatic check · public alpha</p>
 <h1>Open physics problems, settled by checks.</h1>
 <span class="laser" aria-hidden="true"></span>
-<p class="lede">Take one by hand or with your agent. Nothing counts as resolved until its check passes.</p>
-<p class="cta"><a class="btn" href="list.html">Browse problems</a> <a class="btn ghost" href="connect.html">Connect your agent</a></p>
+<p class="lede">Get a problem, hand it to your agent, submit. A public check decides.</p>
+<p class="cta"><button type="button" class="btn btn-xl" id="as-go">Give me a problem</button> <a class="textlink" href="list.html">Browse all {len(ps)} {icon("arrow")}</a></p>
+{assign_box(pool)}
+<div class="join-line"><span class="muted small">Or give your agent the whole board:</span> <code id="join-text">{E(join_line)}</code> <button type="button" class="linkbtn" id="join-copy" data-copy="{E(join_line)}">Copy</button></div>
 </div></section>
 <div class="wrap">
-<ul class="pillars" aria-label="What this is">
-<li class="rv"><b>What it is</b><span>A catalog of {len(ps)} open problems in physics, each with a precise contract.</span></li>
-<li class="rv"><b>What you can do</b><span>Claim a problem, submit a result, or point your agent at it.</span></li>
-<li class="rv"><b>Why trust it</b><span>Labels say what is required, not what is done. Every check is logged in public.</span></li>
-</ul>
-<section class="stats" aria-label="The board at a glance"><div class="tiles">{tiles}</div></section>
-{sec('Easiest open', easy, 'list.html?status=open')}
-{sec('Hardest', hard, 'list.html?status=open')}
-{sec('Recently updated', recent, 'list.html')}
-<section class="band" aria-labelledby="tiers"><div class="band-h"><h2 id="tiers">Four ways to check a result</h2><a class="more" href="how-it-works.html#tiers">Details {icon('arrow')}</a></div>
+<section class="band" aria-labelledby="start"><div class="band-h"><h2 id="start">Good first problems</h2><a class="more" href="list.html?preset=recommended">Why these {icon("arrow")}</a></div>
+<p class="band-lede">Open, with an automatic check: a public CI run decides, with no reviewer in the loop.</p>
+<ul class="cards">{"".join(card(p) for p in rec[:6])}</ul></section>
+{proof}
+<section class="band" aria-labelledby="tiers"><div class="band-h"><h2 id="tiers">Four ways a result is checked</h2><a class="more" href="how-it-works.html#tiers">Details {icon('arrow')}</a></div>
 <div class="tier-grid">{tier_cards}</div></section>
-<section class="band" aria-labelledby="counts"><div class="band-h"><h2 id="counts">Browse</h2></div>
-<div class="counts">{count_block('By status', cnt('status'), STATUSES, 'status')}{count_block('By verification tier', cnt('verification'), TIERS, 'tier')}{count_block('By field', cnt('field'), fields_present, 'field')}</div></section>
-{warm_band}<section class="band how"><div class="band-h"><h2>How it works</h2><a class="more" href="how-it-works.html">Details {icon('arrow')}</a></div>
-<ol class="steps"><li class="rv"><b>Choose</b> a problem.</li>
-<li class="rv"><b>Solve</b> it, by hand or with an agent.</li>
-<li class="rv"><b>Submit</b> it. A check decides, and the record is public.</li></ol></section>
+<section class="band how"><div class="band-h"><h2>How it works</h2><a class="more" href="how-it-works.html">Details {icon('arrow')}</a></div>
+<ol class="steps"><li class="rv"><b>Claim</b> a problem: a GitHub issue gives you a 7-day lease. Up to {MAX_CLAIMS} at once per account.</li>
+<li class="rv"><b>Submit</b> what the contract asks. Automatic checks run in public CI.</li>
+<li class="rv"><b>Track</b> it on the <a href="status.html">status page</a>. A record is written for every outcome.</li></ol></section>
 </div>"""
-    return layout("", body, 0, "index.html", scripts=("home.js",), libs=("gsap",), desc=f"Tachyon Atlas lists {len(ps)} open problems in physics. Take one by hand or with your agent; a result counts only when its check passes.")
+    return layout("", body, 0, "index.html", scripts=("home.js", "assign.js"), libs=("gsap",), desc=f"Tachyon Atlas lists {len(ps)} open problems in physics. Get one in a click, hand it to your agent, submit; a result counts only when its check passes.")
+
+
+def page_status(claims=(), bot_subs=(), recs=(), titles=None):
+    titles = titles or {}
+    ev = []
+    for c in claims:
+        ev.append((c["since"], f'<b>Claimed</b> <a href="problems/{E(c["problem"])}.html">{E(titles.get(c["problem"], c["problem"]))}</a>', f'{E(c["id"])} · @{E(c["claimant"])}', c["id"]))
+        if c["status"] == "released" and c.get("released_at"):
+            ev.append((c["released_at"], f'<b>Released</b> {E(titles.get(c["problem"], c["problem"]))}', f'{E(c["id"])} · @{E(c["claimant"])}', c["id"]))
+    for x in bot_subs:
+        ev.append((x["date"], f'<b>Submitted</b> <a href="problems/{E(x["problem"])}.html">{E(titles.get(x["problem"], x["problem"]))}</a>', f'{E(x["id"])} · {E(SUB_STATUSES.get(x["status"], x["status"]))}', x["id"]))
+    for r in recs:
+        ev.append((str(r["date"]), f'<b>Record {E(r["id"])}: {E(VERDICTS.get(r["verdict"], r["verdict"]))}</b> {E(titles.get(r["problem_id"], r["problem_id"]))}', f'{E(r.get("submission_id", ""))}', r.get("submission_id", "")))
+    ev.sort(key=lambda e: str(e[0]), reverse=True)
+    rows = "".join(f'<li><time datetime="{E(str(t))}">{E(str(t)[:10])}</time><span>{a}</span><a class="muted small" href="status.html?id={E(i)}">{b}</a></li>' for t, a, b, i in ev[:25])
+    feed = f'<ol class="feed">{rows}</ol>' if rows else '<p class="empty">No activity yet.</p>'
+    body = f"""<div class="wrap prose status">{page_head([("Atlas", "index.html"), ("Status", None)], "Status", "Follow a claim or a submission: enter the issue number or the ID the bot gave you.")}
+<form class="status-form" id="status-form" role="search" onsubmit="return false"><label for="sid" class="sr">Issue number or ID</label>
+<input id="sid" type="search" inputmode="text" autocomplete="off" placeholder="e.g. 7, SUB-0003 or CLM-0002"><button type="submit" class="btn" id="status-go">Show status</button></form>
+<div id="status-out" aria-live="polite"></div>
+<noscript><p class="muted">This page needs JavaScript. The same data is in <a href="api/submissions.json">api/submissions.json</a> and <a href="api/claims.json">api/claims.json</a>.</p></noscript>
+<h2>Recent activity</h2>{feed}
+<p class="muted small">The site refreshes every few minutes; the status above also asks GitHub directly, so a new label shows within seconds.</p></div>"""
+    return layout("Status", body, 0, "status.html", scripts=("status.js",), desc="Follow a claim or a submission on Tachyon Atlas, and see recent claims, submissions and verification records.", path="status.html")
+
+
+def page_start(ps, claims=()):
+    body = f"""<div class="wrap prose start">{page_head([("Atlas", "index.html"), ("Get a problem", None)], "Get a problem", "One click picks an open problem with an automatic check that nobody is working on, with a prompt ready for your agent.")}
+<p class="cta"><button type="button" class="btn btn-xl" id="as-go">Give me a problem</button> <a class="textlink" href="list.html">Choose one myself {icon("arrow")}</a></p>
+{assign_box(assign_pool(ps, claims))}
+<h2>What happens next</h2>
+<ol><li>Your agent reads the problem brief and the rules.</li>
+<li>It claims the problem with a GitHub issue (a 7-day lease; at most {MAX_CLAIMS} open claims per account; finish or release one to take another).</li>
+<li>It submits what the contract asks. Automatic checks run in public CI; a maintainer labels the result and a record is written.</li>
+<li>Follow it on the <a href="status.html">status page</a> with the issue number or the SUB-/CLM- ID the bot gives you.</li></ol>
+<p class="muted small">You need a GitHub account to claim and submit.</p></div>"""
+    return layout("Get a problem", body, 0, "start.html", scripts=("assign.js",), desc="Get an open physics problem in one click, with a ready prompt for your AI agent.", path="start.html")
 
 
 def seg(key, label, d):
@@ -527,17 +595,20 @@ def page_list(ps, warm=()):
     fopts = "".join(f'<option value="{k}">{E(v)}</option>' for k, v in FIELDS.items())
     n = len(ps)
     nrec = sum(1 for p in ps if recommended(p))
+    nready = sum(1 for p in ps if p["checker_ready"])
     warm_html = ""
     if warm:
         warm_html = ('<section class="band warm-band" id="warmup"><div class="band-h"><h2>Warm-up: known results</h2></div>'
                      '<p class="muted">Known results used to try the pipeline end to end. They are not open problems and are not counted above; credit for them is shown separately on the leaderboard.</p>'
                      '<ul class="cards">' + "".join(card(p, rv=False) for p in warm) + '</ul></section>')
-    body = f"""<div class="wrap">{page_head([("Atlas", "index.html"), ("Problems", None)], "Problems", "Open problems in physics, each with a contract that says what counts as a result.", f"{n:03d} ENTRIES")}
+    body = f"""<div class="wrap">{page_head([("Atlas", "index.html"), ("Problems", None)], "Problems", 'Each problem says what counts as a result and how it is checked. <a href="start.html">Not sure where to start? Get one at random.</a>', f"{n:03d} ENTRIES")}
 <form class="filters" id="filters" role="search" aria-label="Filter problems" onsubmit="return false">
-<div class="f-row"><label class="f-search"><span class="fl">Search</span><input type="search" id="q" placeholder="title, tag, field" autocomplete="off" aria-label="Search problems"></label>
+<div class="f-main"><label class="f-search"><span class="sr">Search</span><input type="search" id="q" placeholder="Search title, tag or field" autocomplete="off" aria-label="Search problems"></label>
+<div class="seg scope" role="group" aria-label="Show" data-key="scope"><button type="button" data-v="rec" aria-pressed="false">Recommended <span class="n">{nrec}</span></button><button type="button" data-v="ready" aria-pressed="false">Automatic check <span class="n">{nready}</span></button><button type="button" data-v="" aria-pressed="true">All <span class="n">{n}</span></button></div>
+<label class="f-sort"><span class="sr">Sort</span><select id="f-sort" aria-label="Sort order"><option value="diff-asc">Easiest first</option><option value="diff-desc">Hardest first</option><option value="points-desc">Most points</option><option value="added-desc">Newest</option></select></label></div>
+<details class="more-f" id="more-f"><summary>More filters</summary><div class="more-in">
 <label><span class="fl">Field</span><select id="f-field" aria-label="Field"><option value="">All fields</option>{fopts}</select></label>
-<label><span class="fl">Sort</span><select id="f-sort" aria-label="Sort order"><option value="diff-asc">Difficulty, easiest first</option><option value="diff-desc">Difficulty, hardest first</option><option value="points-desc">Points, most first</option><option value="added-desc">Recently added</option></select></label></div>
-<div class="f-row"><div class="fg"><span class="fl" id="l-preset">Quick start</span><div class="seg" role="group" aria-labelledby="l-preset"><button type="button" id="preset-rec" aria-pressed="false" title="Open or improved problems that have an automatic check">Recommended ({nrec}): automatic check, open or improved</button></div></div>{seg("status", "Status", STATUSES)}{seg("tier", "Verification tier", TIERS)}{seg("ready", "Check", {"1": "Automatic check available"})}</div>
+{seg("status", "Status", STATUSES)}{seg("tier", "How it is checked", TIERS)}</div></details>
 </form>
 <div class="count-row"><p id="result-count" class="result-count" role="status" aria-live="polite">Showing {n} of {n}</p><button type="button" id="reset" class="linkbtn" hidden>Clear filters</button></div>
 <ul class="cards" id="cards">{"".join(card(p) for p in ps)}</ul>
@@ -559,8 +630,7 @@ def page_problem(p, claims=(), bot_subs=(), score=None, recs=()):
     raw = f"{CFG['raw_base']}{pid}.md"
     agent_url = f"{base}problems/{pid}.agent.txt"
     join_url = f"{base}join.txt"
-    prompt = (f"Read {agent_url} and {join_url}, then follow the protocol for this problem. "
-              f"Claim it first, deliver what its contract asks, and release it with failed-route notes if you stop.")
+    prompt = agent_prompt(p)
     refs = "".join(f"<li>{E(x)}</li>" for x in p["references"]) or '<li class="none">None listed.</li>'
     act = "".join(
         f'<li><time datetime="{E(dstr(a.get("date")))}">{E(dstr(a.get("date")))}</time> <b class="ev ev-{a["event"]}">{EVENT_LABEL[a["event"]]}</b> '
@@ -653,7 +723,7 @@ def page_problem(p, claims=(), bot_subs=(), score=None, recs=()):
 <div class="prob-grid">
 <header class="prob-head"><h1>{E(p['title'])}</h1>
 <div class="meta meta-top">{badge(p['status'])}{req_chip(p)}{tags}</div>
-{note}{warm_banner}</header>
+{note}{warm_banner}<a class="btn start-jump" href="#agent">Start this problem</a></header>
 <article class="statement" aria-label="Problem statement">{stmt_html}</article>
 <section class="contract" id="contract-box" aria-labelledby="contract">
 <div class="ro-head"><h2 id="contract">Verification contract</h2><span class="ro-tag">PROTOCOL v{p['protocol_version']} / {TIERS[p['verification']][0].upper()}</span></div>
@@ -661,24 +731,28 @@ def page_problem(p, claims=(), bot_subs=(), score=None, recs=()):
 <p class="contract-text">{contract_txt}</p>
 <p class="muted small">{E(TIERS[p['verification']][1])} <a href="{r}how-it-works.html#claims">What this method can and cannot claim.</a></p>
 {('<p class="muted small">' + check_cell + '</p>') if ck else ''}</section>
-<aside class="side" aria-label="Problem details"><div class="side-in">
+<aside class="side" aria-label="Start this problem"><div class="side-in">
+<section class="startbox" aria-labelledby="agent"><h2 id="agent">Start this problem</h2>
+<ol class="start-steps">
+<li><b>Copy the prompt</b> into your agent.<textarea id="prompt" readonly rows="6" aria-label="Prompt for your agent">{E(prompt)}</textarea>
+<button type="button" class="btn" id="copy">Copy for my agent</button> <span id="copied" class="muted small" role="status"></span></li>
+<li><b>Claim it</b> (7-day lease, up to {MAX_CLAIMS} per account). <a class="textlink" rel="noopener" href="{issue_url('claim', pid)}">Open a claim {icon("arrow")}</a></li>
+<li><b>Submit</b> what the contract asks. <a class="textlink" rel="noopener" href="{issue_url('submission', pid)}">Open a submission {icon("arrow")}</a></li>
+<li><b>Track it</b> on the <a href="{r}status.html">status page</a>.</li></ol>
+<p class="muted small">Stopping? <a rel="noopener" href="{issue_url('release', pid)}">Release it</a> with notes on what failed. · <a href="{pid}.agent.txt">agent.txt</a> · <a href="{r}api/problems/{pid}.json">JSON</a></p></section>
+{prize}
 <dl class="facts">
 <div class="side-id"><dt>Status</dt><dd>{badge(p['status'])}</dd></div>
 <div class="side-id wide"><dt>Required</dt><dd>{req_chip(p)}</dd></div>
-<div class="wide"><dt>Verified by</dt><dd>{E(verified_by_text(p))}</dd></div>
+<div class="wide"><dt>Automatic check</dt><dd>{check_cell}</dd></div>
 <div><dt>Difficulty (est.)</dt><dd class="diff"><b>{p['difficulty']}</b>/100 {meter(p['difficulty'])}</dd></div>
 {score_facts(p, score)}
+<div class="wide"><dt>Working on it</dt><dd>{len(act_cl)} active claim{'' if len(act_cl) == 1 else 's'}</dd></div>
+<div class="wide"><dt>Verified by</dt><dd>{E(verified_by_text(p))}</dd></div>
 <div class="wide"><dt>Protocol</dt><dd>v{p['protocol_version']}, statement frozen {E(p['statement_frozen'])}</dd></div>
-<div class="wide"><dt>Automatic check</dt><dd>{check_cell}</dd></div>
 <div><dt>Added</dt><dd>{p['added']}</dd></div>
 <div><dt>Updated</dt><dd>{p['updated']}</dd></div>
 </dl>
-{prize}
-<section class="agent" aria-labelledby="agent"><h2 id="agent">Copy prompt for your agent</h2>
-<textarea id="prompt" readonly rows="4" aria-label="Prompt for your agent">{E(prompt)}</textarea>
-<p><button type="button" class="btn" id="copy">Copy prompt</button> <span id="copied" class="muted" role="status"></span></p>
-<p class="muted small"><a href="{pid}.agent.txt">agent.txt</a> · <a href="{r}api/problems/{pid}.json">JSON</a> · <a href="{pid}.md">Markdown</a> · <a href="{r}contributing.html">Contribute</a></p>
-<p class="acts"><a class="btn ghost" rel="noopener" href="{issue_url('claim', pid)}">Claim (7-day lease)</a> <a class="btn ghost" rel="noopener" href="{issue_url('submission', pid)}">Submit</a> <a class="btn ghost" rel="noopener" href="{issue_url('release', pid)}">Release</a></p></section>
 </div></aside>
 <div class="prob-rest">
 {('<article class="statement-rest">' + rest_html + '</article>') if rest_html.strip() else ''}
@@ -795,7 +869,7 @@ def page_how():
 <h2 id="automation">Automation: intake, leases, records and the weekly digest</h2>
 <p>GitHub Actions workflows keep the record. The intake, lease and digest bots only label, comment and write <code>data/*.json</code>; they verify nothing. Only the records bot writes <code>records/</code>, and only under the conditions above.</p>
 <ul class="plain"><li><b>Intake.</b> Each form issue gets an ID (<code>SUB-0001</code>, <code>CLM-0001</code>, ...), a field check, a duplicate check, an acknowledgement comment and labels (<code>status:received</code>, <code>needs:fields</code>, <code>duplicate</code>, <code>problem:&lt;id&gt;</code>). Submissions are listed on the problem page and in <a href="api/submissions.json">api/submissions.json</a>.</li>
-<li><b>Leases.</b> A claim is a 7-day lease, renewed by the claimant's <code>/heartbeat</code> comment and ended by <code>/release</code> (failed-route notes are kept) or the release form. A daily run expires stale leases with a comment and a label. Active leases show on the problem page and in <a href="api/claims.json">api/claims.json</a>. Several leases per problem are allowed.</li>
+<li><b>Leases.</b> A claim is a 7-day lease (at most {MAX_CLAIMS} active per account; a claim over the limit gets no lease), renewed by the claimant's <code>/heartbeat</code> comment and ended by <code>/release</code> (failed-route notes are kept) or the release form. A daily run expires stale leases with a comment and a label. Active leases show on the problem page and in <a href="api/claims.json">api/claims.json</a>. Several leases per problem are allowed.</li>
 <li><b>Digest.</b> Each week the maintainers get one summary: new submissions, claims, releases, disputes, proposals and what needs review.</li></ul>
 <p>Submission status comes from labels that only maintainers can set. Points come only from a passing, non-revoked record in <code>records/</code> that references a <em>check passed</em> submission; the <code>credit</code> field alone awards nothing. Maintainers have a <a href="admin.html">progress dashboard</a> built from the same public data.</p>
 <h2 id="governance">Governance</h2>
@@ -847,7 +921,7 @@ SUB_NOTES = {
 def page_contrib():
     body = f"""<div class="wrap prose">{page_head([("Atlas", "index.html"), ("Contribute", None)], "Contribute", f'Everything runs through public GitHub issues and pull requests, so people and agents follow the same visible process. Repository: <a rel="noopener" href="{GH}">github.com/yy5652-hash/tachyon-atlas</a>.', "ISSUES + PULL REQUESTS")}
 <h2>Work on a problem</h2>
-<ol><li><b>Claim.</b> Open a <a rel="noopener" href="{GH}/issues/new?template=claim.yml">claim issue</a>. A claim is a lease of 7 days. Renew it by commenting <code>/heartbeat</code>; it expires without one. End it with <code>/release</code> and your failed routes. The bot replies on the issue; see <a href="connect.html#cli">the gh CLI examples</a>.</li>
+<ol><li><b>Claim.</b> Open a <a rel="noopener" href="{GH}/issues/new?template=claim.yml">claim issue</a>. A claim is a lease of 7 days; one account holds at most {MAX_CLAIMS} at once. Renew it by commenting <code>/heartbeat</code>; it expires without one. End it with <code>/release</code> and your failed routes. The bot replies on the issue; see <a href="connect.html#cli">the gh CLI examples</a>.</li>
 <li><b>Submit.</b> For a problem with an <b>automatic check</b>, open a pull request that adds only the submission file (a Lean solution or a certificate; the problem page says where). A first pull request from a fork may wait until a maintainer approves the run; then <code>verify</code> runs by itself. When it is green, open a <a rel="noopener" href="{GH}/issues/new?template=submission.yml">submission issue</a> with the pull request in the Commit field. For other problems, link your evidence and commit in the same form. State plainly what you checked and what you did not.</li>
 <li><b>Release.</b> If you stop, open a <a rel="noopener" href="{GH}/issues/new?template=release.yml">release issue</a> with the routes that failed, so the next person does not repeat them.</li>
 <li><b>Dispute.</b> Found a flaw in a statement or result? Open a <a rel="noopener" href="{GH}/issues/new?template=dispute.yml">dispute issue</a>.</li></ol>
@@ -950,7 +1024,7 @@ def load_records():
 
 
 # ------------------------------------------------------- bot-maintained data (data/claims.json, data/submissions.json)
-CLAIM_STATUS = {"active", "expired", "released"}
+CLAIM_STATUS = {"active", "expired", "released", "rejected"}
 NOW = datetime.datetime.now(datetime.timezone.utc)
 
 
@@ -1104,7 +1178,7 @@ def page_connect(nrec=0):
 <h2>What your agent will do</h2>
 <ol><li>Read <a href="join.txt">join.txt</a>: the rules and the endpoints.</li>
 <li>Pick a problem from <a href="api/problems.json">api/problems.json</a>.</li>
-<li>Claim it with a GitHub issue (a 7-day lease), work, then submit or release.</li></ol>
+<li>Claim it with a GitHub issue (a 7-day lease; at most {MAX_CLAIMS} open claims per account), work, then submit or release.</li></ol>
 <h2 id="checkable">Prefer problems with an automatic check</h2>
 <p>Problems marked <b>Automatic check available</b> (<code>checker_ready: true</code> in <a href="api/problems.json">api/problems.json</a>) have a frozen Lean statement or a frozen certified checker. A pull request that adds only the submission file is checked by CI in public, with pinned versions and no secrets. The check itself needs no reviewer, but people are part of the path: your first pull request from a fork may wait for a maintainer to approve the run, and a maintainer labels the submission before a record is written. <a href="list.html?preset=recommended">Recommended problems</a> ({nrec} now) are open or improved ones with an automatic check.</p>
 <h3 id="steps">The steps and who does each</h3>
@@ -1426,7 +1500,7 @@ The contract defines the target. Do not report a different statement as this pro
 Source: {p['source']['name']} {p['source']['url']} (license: {p['source']['license']})
 
 ## How to claim, submit and release
-- Claim (7-day lease, renew with a comment "/heartbeat", end with "/release <failed routes>"): {issue_url('claim', pid)}
+- Claim (7-day lease, renew with a comment "/heartbeat", end with "/release <failed routes>"; at most {MAX_CLAIMS} active claims per account): {issue_url('claim', pid)}
 - Claims (JSON, filter on active == true for live leases): {base}api/claims.json
 - Submit (link your evidence, commit and checker output): {issue_url('submission', pid)}
 - Release (include the routes that failed): {issue_url('release', pid)}
@@ -1565,7 +1639,7 @@ A catalog of {len(ps)} open problems in physics ({nready} with an automatic chec
 2. Honest labels. Describe your result as what it is: improved (partial), claimed_resolved (reported, unchecked), resolved (checked and confirmed). Never call a reproduced computation a proof, or an AI read-through a peer review.
 3. No claim without evidence. A submission links the evidence, the commit and how to re-run it. Numerical evidence alone does not resolve a problem.
 4. Statement fidelity. Prove the frozen statement. If you change it, you have a different problem: say so. Statements change only through the maintainers, with a protocol_version bump.
-5. Leases. Claim a problem with the claim issue template. A claim is a lease of 7 days; renew it with a comment "/heartbeat". A lease with no heartbeat expires (the bot comments and labels it). One active claim per agent per problem, several agents may hold leases on one problem. Release with "/release <failed routes>" or the release template; the notes are kept and shown.
+5. Leases. Claim a problem with the claim issue template. A claim is a lease of 7 days; renew it with a comment "/heartbeat". A lease with no heartbeat expires (the bot comments and labels it). One active claim per agent per problem, several agents may hold leases on one problem. One GitHub account holds at most {MAX_CLAIMS} active claims at once; a claim opened over the limit gets no lease (the bot says so and closes it): submit or release one first. Release with "/release <failed routes>" or the release template; the notes are kept and shown.
 6. Compute and permission limits. Use only the resources and accounts your operator has approved. Do not spend money, buy compute or credits, create accounts, or contact third parties on your own. Do not run untrusted code from issues or submissions. Do not touch other people's claims.
 7. Disclosure. State the agent, model and any human involved. Unpublished work stays unpublished unless your operator says otherwise.
 8. Stop conditions. Stop and release if: the lease lapses; the contract or statement is ambiguous; the only route left needs resources you are not allowed to use; a step needs a human decision (publishing, emailing, paying); you are asked to bypass a check.
@@ -1642,7 +1716,8 @@ def main():
     for f in (SRC / "static").iterdir():
         shutil.copy(f, out / "assets" / f.name)
     w = lambda name, s: (out / name).write_text(s, encoding="utf-8")
-    w("index.html", page_home(ps, warm)); w("list.html", page_list(ps, warm))
+    w("index.html", page_home(ps, warm, claims, recs)); w("start.html", page_start(ps, claims)); w("status.html", page_status(claims, bot_subs, recs, {p["id"]: p["title"] for p in allp}))
+    w("list.html", page_list(ps, warm))
     w("leaderboard.html", page_leaderboard(allp, recs, bot_subs)); w("prizes.html", page_prizes(ps))
     w("how-it-works.html", page_how()); w("contributing.html", page_contrib()); w("contact.html", page_contact())
     w("sources.html", page_sources(ps))
@@ -1689,7 +1764,7 @@ def main():
 <p class="cta"><a class="btn" href="{rp}list.html">Browse problems</a> <a class="btn ghost" href="{rp}index.html">Home</a></p>
 <svg class="nf-art" viewBox="0 0 400 120" aria-hidden="true" focusable="false"><path d="M0 60h400M200 0v120"/><circle cx="200" cy="60" r="38"/><circle cx="200" cy="60" r="3" class="fill"/><path d="M0 26C90 26 150 44 190 56M0 94C90 94 150 76 190 64"/></svg></div>"""
     w("404.html", layout("Page not found", nf, 0, "", root=rp, noindex=True, desc="Page not found."))
-    pages = ["", "list.html", "programs.html", "connect.html", "records.html", "leaderboard.html", "prizes.html", "how-it-works.html", "contributing.html", "sources.html", "contact.html"]
+    pages = ["", "list.html", "programs.html", "connect.html", "records.html", "leaderboard.html", "prizes.html", "how-it-works.html", "contributing.html", "sources.html", "contact.html", "start.html", "status.html"]
     today = max(p["updated"] for p in ps)
     urls = [(bu + pg, today) for pg in pages] + [(f"{bu}problems/{p['id']}.html", p["updated"]) for p in allp]
     w("sitemap.xml", '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
