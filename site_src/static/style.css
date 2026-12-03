@@ -553,3 +553,16 @@ tr.hit td{background:color-mix(in srgb,var(--ok) 10%,transparent)}
 @media (max-width:700px){.hero-photo::before{background:linear-gradient(180deg,rgba(5,7,11,.55) 0%,rgba(5,7,11,.78) 45%,rgba(5,7,11,.7) 80%,var(--page-bg,#f4f6f9) 100%)}.hero-photo .hero-img{object-position:55% 30%}}
 @media (prefers-reduced-motion:reduce){.hero-photo .hero-img{animation:none}}
 html.rm .hero-photo .hero-img{animation:none}
+
+/* v4 fixes: nothing may overflow its box; long paths and URLs wrap */
+.side,.side-in,.startbox,.start-steps,.start-steps li,.facts,.facts dd,.sharebox,.assign-card,.status-card,.route{min-width:0;max-width:100%}
+.startbox code,.facts code,.start-steps code,.sharebox,.share-text,.route code,.status-card code,.assign-line{overflow-wrap:anywhere;word-break:break-word}
+.start-steps textarea,.startbox textarea{display:block;max-width:100%;width:100%}
+.start-steps{padding-left:1.4em}
+@media (min-width:960px){.prob-grid{grid-template-columns:minmax(0,1fr) 22rem;column-gap:var(--s6)}}
+/* darker photo so the text stays the brightest thing in the hero */
+.hero-photo .hero-img{filter:brightness(.62) saturate(1.05)}
+.hero-photo::before{background:linear-gradient(90deg,rgba(5,7,11,.92) 0%,rgba(5,7,11,.74) 40%,rgba(5,7,11,.35) 72%,rgba(5,7,11,.2) 100%),linear-gradient(180deg,rgba(5,7,11,0) 72%,var(--page-bg,#f4f6f9) 100%)}
+@media (max-width:700px){.hero-photo::before{background:linear-gradient(180deg,rgba(5,7,11,.7) 0%,rgba(5,7,11,.84) 45%,rgba(5,7,11,.78) 82%,var(--page-bg,#f4f6f9) 100%)}}
+.ro>div,.ro dd,.facts>div{min-width:0}
+.ro .tier-mark,.ro .badge,.facts .badge,.facts .tier-mark{white-space:normal;max-width:100%}
