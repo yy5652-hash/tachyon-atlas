@@ -440,10 +440,9 @@ def card(p, r="", rv=False):
     ready = '<span class="chip ok">Automatic check available</span>' if p["checker_ready"] else ""
     hay = " ".join([p["title"], p["id"], FIELDS[p["field"]], " ".join(p["tags"])]).lower()
     return f"""<li class="card{' rv' if rv else ''} st-{p['status']}" data-field="{p['field']}" data-tier="{p['verification']}" data-status="{p['status']}" data-diff="{p['difficulty']}" data-points="{0 if p['kind'] == 'warmup' else p['points']}" data-rec="{1 if recommended(p) else 0}" data-ready="{1 if p['checker_ready'] else 0}" data-added="{p['added']}" data-title="{E(p['title'].lower())}" data-hay="{E(hay)}">
-<div class="card-top">{badge(p['status'])}{req_chip(p)}</div>
+<div class="card-top">{badge(p['status'])}{req_chip(p)}{('<span class="chip ok">Auto-check</span>' if p['checker_ready'] else '')}</div>
 <a class="card-link" href="{r}problems/{p['id']}.html"><span class="card-title">{E(p['title'])}</span></a>
 <p class="card-field">{E(FIELDS[p['field']])}{prize}</p>
-{('<p class="card-ready">' + ready + '</p>') if ready else ''}
 <div class="card-foot">{meter(p['difficulty'])}<span class="nums"><span>Difficulty (est.) <b>{p['difficulty']}</b></span>{points_cell(p)}</span></div>
 </li>"""
 
@@ -497,8 +496,8 @@ def assign_box(pool, r="", heading=True):
 <div class="assign-card" id="assign-card" hidden aria-live="polite">
 <p class="assign-meta"><span id="as-field"></span><span id="as-req"></span><span id="as-held"></span></p>
 <h3 class="assign-title"><a id="as-title" href="#"></a></h3>
-<div class="assign-acts"><button type="button" class="btn" id="as-copy">Copy for my agent</button><button type="button" class="btn ghost" id="as-next">Another one</button><a class="textlink" id="as-open" href="#">Details {icon("arrow")}</a></div>
-<p id="as-msg" class="assign-msg" role="status">Paste it into Claude Code, Codex or Cursor.</p>
+<div class="assign-acts"><button type="button" class="btn" id="as-copy">Copy agent prompt</button><button type="button" class="linkbtn as-next" id="as-next">Another problem</button><a class="textlink" id="as-open" href="#">View problem {icon("arrow")}</a></div>
+<p id="as-msg" class="assign-msg" role="status">Paste it into your agent chat (Claude Code, Codex, Cursor).</p>
 <details class="assign-more"><summary>What gets copied</summary><textarea id="as-prompt" readonly rows="3" aria-label="Prompt for your agent"></textarea></details>
 </div></div>"""
 
@@ -555,6 +554,10 @@ def method_of(r):
 def page_record(r, problem, warm):
     base = CANON
     title = problem["title"] if problem else r["problem_id"]
+    if warm:
+        title = re.sub(r"^Warm-up:\s*", "", title)
+        title = re.sub(r"\s*\(known result\)$", "", title)
+        title = title[:1].upper() + title[1:]
     url = f"{base}r/{r['id']}.html"
     v = "revoked" if r.get("revoked") else r["verdict"]
     head = {"pass": ("Verified", "ok"), "fail": ("Check failed", "bad"), "error": ("Check error", "bad"), "inconclusive": ("Inconclusive", "bad"), "revoked": ("Revoked", "bad")}[v]
@@ -572,9 +575,9 @@ def page_record(r, problem, warm):
     facts.append(f'Checked by {E(method_of(r))}; checker {E(str((r.get("checker") or {}).get("id", "")))} {E(str((r.get("checker") or {}).get("version", "")))}')
     plink = f'<a href="../problems/{E(r["problem_id"])}.html">{E(title)}</a>'
     body = f"""<div class="wrap prose rec-page">{crumbs(("Atlas", "../index.html"), ("Verification log", "../records.html"), (r["id"], None))}
-<p class="rec-badge rec-{head[1]}">{head[0]}</p>
+<p class="rec-badge rec-{head[1]}">{head[0]}{" warm-up" if warm and v == "pass" else ""}</p>
 <h1>{E(title)}</h1>
-<p class="page-lede">Record <b>{E(r["id"])}</b> · {E(dstr(r["date"]))} · submission {E(r.get("submission_id", ""))}{' · <span class="chip warm">Warm-up: a known result</span>' if warm else ''}</p>
+<p class="page-lede">Record <b>{E(r["id"])}</b> · {E(dstr(r["date"]))} · submission {E(r.get("submission_id", ""))}{' · a known result used to test the pipeline' if warm else ''}</p>
 <h2>Who</h2><ul class="plain">{who}</ul>
 <h2>What was checked</h2><ul>{"".join(f"<li>{x}</li>" for x in facts)}</ul>
 <p class="muted small">This page is generated from <code>records/{E(r.get("submission_id", ""))}.json</code>. Problem: {plink}. Every outcome is public, including failures.</p>
@@ -604,11 +607,10 @@ def page_home(ps, warm=(), claims=(), recs=()):
     pct = round(100 * solved / len(ps)) if ps else 0
     ipct = round(100 * improved / len(ps)) if ps else 0
     progress_html = (f'<div class="progress" aria-label="Progress">'
-                     f'<div class="pg-head"><span><b class="pg-n">{solved}</b> of {len(ps)} solved</span><span class="muted">{pct}%</span></div>'
                      f'<div class="pg-bar" role="progressbar" aria-valuemin="0" aria-valuemax="{len(ps)}" aria-valuenow="{solved}" aria-label="{solved} of {len(ps)} problems solved">'
                      f'<i class="pg-done" style="width:{pct}%"></i><i class="pg-imp" style="width:{ipct}%"></i></div>'
-                     f'<ul class="pg-stats"><li><b>{len(ps) - solved}</b> open</li><li><b>{improved}</b> with progress</li><li><b>{working}</b> being worked on</li>'
-                     f'<li><b>{ready_n}</b> auto-checked</li><li><a href="records.html"><b>{len(recs)}</b> checks logged</a></li></ul></div>')
+                     f'<p class="pg-line"><b>{solved}</b> of {len(ps)} solved · {ready_n} with automatic checks · <a href="records.html">{len(recs)} checks logged</a>'
+                     + (f' · {working} being worked on' if working else '') + '</p></div>')
     lp = latest_pass(recs)
     proof = ""
     if lp:
@@ -622,14 +624,12 @@ def page_home(ps, warm=(), claims=(), recs=()):
     body = f"""<section class="hero hero-photo" id="hero"><img class="hero-img" src="assets/hero-1440.webp" srcset="assets/hero-800.webp 800w, assets/hero-1440.webp 1440w, assets/hero-2400.webp 2400w" sizes="100vw" alt="" fetchpriority="high">
 <p class="hero-credit">Image: NASA, ESA, CSA, STScI · galaxy cluster SMACS 0723, whose gravity bends the light of the galaxies behind it</p>
 <div class="wrap hero-in" id="hero-in">
-<p class="eyebrow">{len(ps)} open problems · {ready_n} with an automatic check · public alpha</p>
 <h1>Open physics problems, settled by checks.</h1>
 <span class="laser" aria-hidden="true"></span>
-<p class="lede">Get a problem, hand it to your agent, submit. A public check decides.</p>
-<p class="cta"><button type="button" class="btn btn-xl" id="as-go">Give me a problem</button> <a class="textlink" href="list.html">Browse all {len(ps)} {icon("arrow")}</a></p>
+<p class="lede">Pick a problem, give it to your agent, and submit for verification.</p>
+<p class="cta"><button type="button" class="btn btn-xl" id="as-go">Give me a problem</button> <a class="textlink" href="list.html">Browse problems {icon("arrow")}</a></p>
 {assign_box(pool)}
 {progress_html}
-<div class="join-line"><span class="muted small">Or give your agent the whole board:</span> <code id="join-text">{E(join_line)}</code> <button type="button" class="linkbtn" id="join-copy" data-copy="{E(join_line)}">Copy</button></div>
 </div></section>
 <div class="wrap">
 <section class="band" aria-labelledby="start"><div class="band-h"><h2 id="start">Good first problems</h2><a class="more" href="list.html?preset=recommended">Why these {icon("arrow")}</a></div>
@@ -700,7 +700,7 @@ def page_submit(ps):
 def page_start(ps, claims=()):
     pool = assign_pool(ps, claims)
     free = any(x["held"] == 0 for x in pool)
-    lede = ("One click picks an open problem with an automatic check that nobody held a lease on at the last update (every few minutes), with a prompt ready for your agent."
+    lede = ("Get an open problem with an automatic check, and a prompt for your agent."
             if free else "Every recommended problem has someone on it right now, so one click picks one of them anyway: several people may work on a problem at once. A prompt for your agent is ready.")
     body = f"""<div class="wrap prose start">{page_head([("Atlas", "index.html"), ("Get a problem", None)], "Get a problem", lede)}
 <p class="cta"><button type="button" class="btn btn-xl" id="as-go">Give me a problem</button> <a class="textlink" href="list.html">Choose one myself {icon("arrow")}</a></p>
@@ -730,7 +730,7 @@ def page_list(ps, warm=()):
         warm_html = ('<section class="band warm-band" id="warmup"><div class="band-h"><h2>Warm-up: known results</h2></div>'
                      '<p class="muted">Known results used to try the pipeline end to end. They are not open problems and are not counted above; credit for them is shown separately on the leaderboard.</p>'
                      '<ul class="cards">' + "".join(card(p, rv=False) for p in warm) + '</ul></section>')
-    body = f"""<div class="wrap">{page_head([("Atlas", "index.html"), ("Problems", None)], "Problems", 'Each problem says what counts as a result and how it is checked. <a href="start.html">Not sure where to start? Get one at random.</a>', f"{n:03d} ENTRIES")}
+    body = f"""<div class="wrap">{page_head([("Atlas", "index.html"), ("Problems", None)], "Problems", '<a href="start.html">Get a random problem</a>')}
 <form class="filters" id="filters" role="search" aria-label="Filter problems" onsubmit="return false">
 <div class="f-main"><label class="f-search"><span class="sr">Search</span><input type="search" id="q" placeholder="Search title, tag or field" autocomplete="off" aria-label="Search problems"></label>
 <div class="seg scope" role="group" aria-label="Show" data-key="scope"><button type="button" data-v="rec" aria-pressed="false">Recommended <span class="n">{nrec}</span></button><button type="button" data-v="ready" aria-pressed="false">Automatic check <span class="n">{nready}</span></button><button type="button" data-v="" aria-pressed="true">All <span class="n">{n}</span></button></div>
@@ -859,7 +859,7 @@ def page_problem(p, claims=(), bot_subs=(), score=None, recs=()):
 <div class="prob-grid">
 <header class="prob-head"><h1>{E(p['title'])}</h1>
 <div class="meta meta-top">{badge(p['status'])}{req_chip(p)}{tags}</div>
-{note}{warm_banner}<a class="btn start-jump" href="#agent">Start this problem</a></header>
+{note}{warm_banner}<a class="btn start-jump" href="#agent">Copy agent prompt</a></header>
 <article class="statement" aria-label="Problem statement">{stmt_html}</article>
 <section class="contract" id="contract-box" aria-labelledby="contract">
 <div class="ro-head"><h2 id="contract">Verification contract</h2><span class="ro-tag">PROTOCOL v{p['protocol_version']} / {TIERS[p['verification']][0].upper()}</span></div>
@@ -869,13 +869,14 @@ def page_problem(p, claims=(), bot_subs=(), score=None, recs=()):
 {('<p class="muted small">' + check_cell + '</p>') if ck else ''}</section>
 <aside class="side" aria-label="Start this problem"><div class="side-in">
 <section class="startbox" aria-labelledby="agent"><h2 id="agent">Start this problem</h2>
-<ol class="start-steps">
-<li><b>Copy the prompt</b> into your agent.<textarea id="prompt" readonly rows="3" aria-label="Prompt for your agent">{E(prompt)}</textarea>
-<button type="button" class="btn" id="copy">Copy for my agent</button> <span id="copied" class="muted small" role="status"></span></li>
+<button type="button" class="btn" id="copy">Copy agent prompt</button> <span id="copied" class="muted small" role="status"></span>
+<p class="muted small sb-note">Paste it into your agent. It claims the problem on GitHub before it starts.</p>
+<details class="sb-d"><summary>See the prompt</summary><textarea id="prompt" readonly rows="4" aria-label="Prompt for your agent">{E(prompt)}</textarea></details>
+<details class="sb-d"><summary>Claim and submit, step by step</summary><ol class="start-steps">
 <li><b>Claim it</b> and wait for <code>lease:active</code> (7-day lease, up to {MAX_CLAIMS} per account). <a class="textlink" rel="noopener" href="{issue_url('claim', pid)}">Open a claim {icon("arrow")}</a></li>
 {start_submit}
 <li><b>Track it</b> on the <a href="{r}status.html">status page</a>.</li></ol>
-<p class="muted small">Stopping? <a rel="noopener" href="{issue_url('release', pid)}">Release it</a> with notes on what failed. · <a href="{pid}.agent.txt">agent.txt</a> · <a href="{r}api/problems/{pid}.json">JSON</a></p></section>
+<p class="muted small">Stopping? <a rel="noopener" href="{issue_url('release', pid)}">Release it</a> with notes on what failed.</p></details></section>
 {prize}
 <dl class="facts">
 <div class="side-id"><dt>Status</dt><dd>{badge(p['status'])}</dd></div>
@@ -934,10 +935,11 @@ def page_leaderboard(ps, recs=(), subs=()):
         inner = void("0 credited", "No credited solutions yet. Open-problem points need a passing record under the problem's current protocol, a check-passed submission that the problem's credit names, a credited person who appears in the record, and a resolved or disproved problem. Warm-up credit is counted in its own column.", '<p><a class="btn ghost" href="list.html?status=open">Pick an open problem</a></p>')
     else:
         pr = sorted(people.items(), key=lambda kv: (-kv[1]["pts"], -kv[1]["acts"], kv[0]))
-        rows = "".join(f"<tr><td>{i}</td><th scope=row>{E(n)}</th><td>{v['pts']}</td><td>{v['n']}</td><td>{v['warm']}</td><td>{v['acts']}</td></tr>" for i, (n, v) in enumerate(pr, 1))
+        ranked = any(v["pts"] for _, v in pr)
+        rows = "".join(f"<tr><td>{i if ranked and v['pts'] else ''}</td><th scope=row>{E(n)}</th><td>{v['pts']}</td><td>{v['n']}</td><td>{v['warm']}</td><td>{v['acts']}</td></tr>" for i, (n, v) in enumerate(pr, 1))
         ar = sorted(agents.items(), key=lambda kv: (-kv[1]["pts"], kv[0]))
         arows = "".join(f"<tr><th scope=row>{E(a)}</th><td>{E(m)}</td><td>{v['pts']}</td><td>{v['n']}</td><td>{v['warm']}</td></tr>" for (a, m), v in ar)
-        inner = f"""<h2>People</h2><div class="tablewrap"><table><thead><tr><th>#</th><th>Person</th><th>Open-problem points</th><th>Credited (open)</th><th>Warm-ups verified</th><th>Log entries</th></tr></thead><tbody>{rows}</tbody></table></div>
+        inner = ("" if ranked else '<p class="lead-note"><b>No open-problem points yet.</b> The first solved problem will top this board.</p>') + f"""<h2>People</h2><div class="tablewrap"><table><thead><tr><th>#</th><th>Person</th><th>Open-problem points</th><th>Credited (open)</th><th>Warm-ups verified</th><th>Log entries</th></tr></thead><tbody>{rows}</tbody></table></div>
 <h2>Agents and models</h2>{('<div class="tablewrap"><table><thead><tr><th>Agent</th><th>Model</th><th>Open-problem points</th><th>Credited (open)</th><th>Warm-ups verified</th></tr></thead><tbody>' + arows + '</tbody></table></div>') if arows else '<p class="empty">No agent credit yet.</p>'}"""
     prow = "".join(
         f'<tr><th scope="row"><a href="problems/{E(p["id"])}.html">{E(p["id"])}</a>' + (' <span class="chip warm">Warm-up</span>' if p["kind"] == "warmup" else "")
@@ -948,7 +950,9 @@ def page_leaderboard(ps, recs=(), subs=()):
         inner += ('<h2>Problems with verified passes</h2><p class="muted small">Problem status, verified passes (distinct submissions backed by a valid passing record) '
                   'and open-problem points are three separate numbers.</p><div class="tablewrap"><table><thead><tr><th>Problem</th><th>Status</th><th>Verified passes</th><th>Open-problem points</th><th>Why</th></tr></thead>'
                   f'<tbody>{prow}</tbody></table></div>')
-    body = f"""<div class="wrap prose">{page_head([("Atlas", "index.html"), ("Leaderboard", None)], "Leaderboard", "Points come only from the verification log and are bound to one submission: a problem earns its points when a passing record (not legacy, same protocol version as the problem now) references a <em>check passed</em> submission, the problem is resolved or disproved, its <code>credit.submission</code> names that submission and the credited person is among the record&rsquo;s contributors. The <code>credit</code> field alone awards nothing, and a pass under an older protocol version does not count for a newer one. Activity-log entries are shown separately and earn nothing. <b>Warm-ups</b> are known results used to test the pipeline: a verified warm-up is credited from its record in its own column and never adds open-problem points.", "RANKED BY POINTS")}{inner}</div>"""
+    rules = ("<details class=\"rules\"><summary>Scoring rules</summary><p>Points come only from the verification log and are bound to one submission: a problem earns its points when a passing record (same protocol version as the problem now, bound to a CI run) references a <em>check passed</em> submission, the problem is resolved or disproved, its credit names that submission and the credited person is among the record&rsquo;s contributors. A pass under an older protocol version does not count. "
+             "Activity-log entries earn nothing. <b>Warm-ups</b> are known results used to test the pipeline: credited in their own column, never adding open-problem points.</p></details>")
+    body = f"""<div class="wrap prose">{page_head([("Atlas", "index.html"), ("Leaderboard", None)], "Leaderboard", "Points come only from verified results.")}{inner}{rules}</div>"""
     return layout("Leaderboard", body, 0, "leaderboard.html", desc="Who has settled problems on Tachyon Atlas. Points count only for credited problems that reached a resolved or disproved state under their contract.")
 
 
@@ -1245,46 +1249,33 @@ def claims_api(claims):
     return [dict(c, active=any(c is a for a in act)) for c in claims]
 
 
-def page_records(recs, ids, warm=frozenset()):
+def page_records(recs, ids, warm=frozenset(), titles=None):
+    titles = titles or {}
     if not recs:
-        inner = void("0 records", "No checks have been logged yet.", '<p class="muted small">A check enters this log when a maintainer labels the submission: <code>status:check_passed</code> writes a pass record, <code>status:check_failed</code> writes a fail, error or inconclusive record with the run log. Runs that nobody submits are not listed.</p><p><a class="btn ghost" href="list.html">Browse problems</a> <a class="btn ghost" href="verify/RECORD_SCHEMA.md">Record format</a></p>')
+        inner = void("0 records", "No checks have been logged yet.", '<p class="muted small">A check is logged when a maintainer labels a submission. <a href="list.html">Browse problems</a></p>')
     else:
         rows = ""
         for r in recs:
             pid = r["problem_id"]
-            pl = (f'<a href="problems/{E(pid)}.html">{E(pid)}</a>' if pid in ids else E(pid)) + (' <span class="chip warm">Warm-up</span>' if pid in warm else "")
+            t = titles.get(pid, pid)
+            pl = (f'<a href="problems/{E(pid)}.html">{E(t)}</a>' if pid in ids else E(t)) + (' <span class="chip warm">Warm-up</span>' if pid in warm else "")
             rvk = r.get("revoked")
             state = "revoked" if rvk else "superseded" if r.get("superseded_by") else r["verdict"]
-            verd = "<b>Revoked</b> <span class=\"muted small\">" + E(str(rvk.get("reason", ""))[:80]) + "</span>" if rvk else "<b>" + VERDICTS[r["verdict"]] + "</b>" + (f' <span class="muted small">superseded by {E(r["superseded_by"])}</span>' if r.get("superseded_by") else "")
-            rv = "; ".join(E(x.get("name", "")) + (" (AI check)" if x.get("kind") == "ai" else "") for x in r["reviewers"]) or "none"
-            lu = safe_url(r.get("log_url"))
-            log = f'<a rel="noopener" href="{E(lu)}">log</a>' if lu else ""
-            bd = r.get("binding")
-            bind = (f'<br><span class="muted small">PR #{E(bd["pr_number"])}' if bd and bd.get("pr_number") else '<br><span class="muted small">') + \
-                   (f' · job {E(bd["job_id"])}' if bd and bd.get("job_id") else "") + (f' · base <code>{E(bd["base_sha"][:8])}</code>' if bd and bd.get("base_sha") else "") + \
-                   ("" if bd else "legacy record: not bound to a run") + "</span>"
-            eu, ru = safe_url(r["evidence"].get("url")), safe_url(raw_evidence_url(r["evidence"]))
-            ev = f'<code>{E(str(r["evidence"]["sha256"])[:12])}</code>' + (f' <a rel="noopener" href="{E(eu)}">page</a>' if eu else "") + (f' <a rel="noopener" href="{E(ru)}">raw</a>' if ru else "")
-            rows += (f'<tr id="{E(r["id"])}" data-verdict="{E(state)}" data-problem="{E(pid)}"><td>{E(dstr(r["date"]))}<br><a class="small" href="r/{E(r["id"])}.html">{E(r["id"])}</a></td><td>{pl}<br><span class="muted small">{E(r["submission_id"])}</span></td><td>{verd}{bind}</td>'
-                     f'<td>{E(r["checker"].get("id", ""))} {E(r["checker"].get("version", ""))}</td>'
-                     f'<td>{ev}</td><td>{rv}</td><td>{log}</td></tr>')
-        counts = {}
-        for r in recs:
-            k = "revoked" if r.get("revoked") else "superseded" if r.get("superseded_by") else r["verdict"]
-            counts[k] = counts.get(k, 0) + 1
-        btns = '<button type="button" data-v="" aria-pressed="true">All</button>' + "".join(
-            f'<button type="button" data-v="{k}" aria-pressed="false">{lab} ({counts.get(k, 0)})</button>'
-            for k, lab in (("pass", "Pass"), ("fail", "Fail"), ("error", "Error"), ("inconclusive", "Inconclusive"), ("superseded", "Superseded"), ("revoked", "Revoked")))
-        popts = "".join(f'<option value="{E(x)}">{E(x)}</option>' for x in sorted({r["problem_id"] for r in recs}))
-        filt = (f'<form class="filters" id="rfilters" aria-label="Filter records" onsubmit="return false"><div class="f-row">'
-                f'<div class="fg"><span class="fl" id="l-verdict">Outcome</span><div class="seg" id="r-verdict" role="group" aria-labelledby="l-verdict">{btns}</div></div>'
-                f'<label><span class="fl">Problem</span><select id="r-problem" aria-label="Problem"><option value="">All problems</option>{popts}</select></label></div></form>'
+            lab = {"pass": "Pass", "fail": "Fail", "error": "Error", "inconclusive": "Inconclusive", "revoked": "Revoked", "superseded": "Superseded"}[state]
+            note = "" if r.get("binding") else ' <span class="muted small">legacy</span>'
+            rows += (f'<tr id="{E(r["id"])}" data-verdict="{E(state)}" data-problem="{E(pid)}"><td class="nowrap"><a href="r/{E(r["id"])}.html">{E(r["id"])}</a></td>'
+                     f'<td class="nowrap">{E(dstr(r["date"]))}</td><td>{pl}</td><td class="nowrap"><span class="out out-{E(state)}">{lab}</span>{note}</td></tr>')
+        popts = "".join(f'<option value="{E(x)}">{E(titles.get(x, x))}</option>' for x in sorted({r["problem_id"] for r in recs}, key=lambda x: titles.get(x, x).lower()))
+        vopts = "".join(f'<option value="{k}">{v}</option>' for k, v in (("pass", "Pass"), ("fail", "Fail"), ("error", "Error"), ("inconclusive", "Inconclusive"), ("superseded", "Superseded"), ("revoked", "Revoked")))
+        filt = (f'<form class="rfilters" id="rfilters" aria-label="Filter records" onsubmit="return false">'
+                f'<label><span class="fl">Outcome</span><select id="r-verdict"><option value="">All outcomes</option>{vopts}</select></label>'
+                f'<label><span class="fl">Problem</span><select id="r-problem"><option value="">All problems</option>{popts}</select></label></form>'
                 '<p id="r-count" class="result-count" role="status" aria-live="polite"></p>')
-        inner = filt + f'<div class="tablewrap"><table id="rtable"><thead><tr><th>Date, record</th><th>Problem, submission</th><th>Outcome</th><th>Checker</th><th>Evidence SHA-256</th><th>Reviewers</th><th></th></tr></thead><tbody>{rows}</tbody></table></div><p id="r-none" class="empty" hidden>No record matches these filters.</p>'
-    body = f"""<div class="wrap prose">{page_head([("Atlas", "index.html"), ("Verification log", None)], "Verification log", "Public records of the checks a maintainer has logged, with every outcome: pass, fail, error or inconclusive. Each new record is bound to the exact pull request, base commit, head commit and job it was checked on.", f"{len(recs):03d} RECORDS")}
+        inner = filt + f'<div class="tablewrap"><table id="rtable" class="rtable"><thead><tr><th>Record</th><th>Date</th><th>Problem</th><th>Outcome</th></tr></thead><tbody>{rows}</tbody></table></div><p id="r-none" class="empty" hidden>No record matches these filters.</p>'
+    body = f"""<div class="wrap prose">{page_head([("Atlas", "index.html"), ("Verification log", None)], "Verification log", "Every logged check, pass or fail. Open a record for its pull request, commit, job and evidence.")}
 {inner}
-<p class="muted small">Not every CI run is here: a check is logged when a maintainer labels the submission, and runs that nobody submits are not listed. A record marked <em>legacy</em> predates run binding; it is valid, but it awards no open-problem points. Format: <a href="verify/RECORD_SCHEMA.md">RECORD_SCHEMA.md</a> and <a href="verify/record.schema.json">record.schema.json</a>. Machine-readable list: <a href="api/records.json">api/records.json</a>.</p></div>"""
-    return layout("Verification log", body, 0, "records.html", scripts=("records.js",), desc="Public log of verification records on Tachyon Atlas, with every outcome (pass, fail, error, inconclusive): commit, evidence hash, checker version, run binding and reviewers.")
+<p class="muted small">Machine-readable: <a href="api/records.json">api/records.json</a> · format: <a href="verify/RECORD_SCHEMA.md">RECORD_SCHEMA.md</a></p></div>"""
+    return layout("Verification log", body, 0, "records.html", scripts=("records.js",), desc="Public log of verification records on Tachyon Atlas, with every outcome: pass, fail, error or inconclusive.")
 
 
 QUICKSTART_CMD = "git clone https://github.com/yy5652-hash/tachyon-atlas.git && cd tachyon-atlas && bash tools/quickstart.sh"
@@ -1306,12 +1297,12 @@ def page_connect(nrec=0):
     ]
     items = "".join(f"<li><b>{n}</b><span>{t}</span></li>" for n, t in tools)
     cli_html = "".join(f'<h3>{E(t)}</h3><pre class="cli"><code>{E(c)}</code></pre><p class="muted small"><b>Bot reply.</b> {E(r)}</p>' for t, c, r in cli_blocks())
-    body = f"""<div class="wrap prose">{page_head([("Atlas", "index.html"), ("Connect your agent", None)], "Connect your agent", "One line gives an agent the rules, the catalog and how to claim a problem.", "AGENT PROTOCOL")}
-<section class="agent connect-box" aria-labelledby="one-line"><h2 id="one-line" class="plain-h">The line</h2>
-<textarea id="prompt" readonly rows="3" aria-label="Prompt for your agent">{E(prompt)}</textarea>
-<p><button type="button" class="btn" id="copy">Copy</button> <span id="copied" class="muted" role="status"></span></p></section>
-<h2>Where to paste it</h2>
-<ul class="plain tool-list">{items}</ul>
+    body = f"""<div class="wrap prose">{page_head([("Atlas", "index.html"), ("Connect your agent", None)], "Connect your agent", "Paste this into your agent chat. It gets the rules, the catalog and how to claim a problem.")}
+<section class="agent connect-box" aria-label="Agent prompt">
+<p class="prompt-line"><code>{E(prompt)}</code></p>
+<textarea id="prompt" readonly rows="1" class="sr" aria-hidden="true" tabindex="-1">{E(prompt)}</textarea>
+<p><button type="button" class="btn" id="copy">Copy agent prompt</button> <span id="copied" class="muted small" role="status"></span></p></section>
+<details class="rules"><summary>Troubleshooting by tool</summary><ul class="plain tool-list">{items}</ul></details>
 <h2>What your agent will do</h2>
 <ol><li>Read <a href="join.txt">join.txt</a>: the rules and the endpoints.</li>
 <li>Pick a problem from <a href="api/problems.json">api/problems.json</a>.</li>
@@ -1864,7 +1855,7 @@ def main():
     w("leaderboard.html", page_leaderboard(allp, recs, bot_subs)); w("prizes.html", page_prizes(ps))
     w("how-it-works.html", page_how()); w("contributing.html", page_contrib()); w("contact.html", page_contact())
     w("sources.html", page_sources(ps))
-    w("records.html", page_records(recs, set(ids), {p["id"] for p in warm})); w("connect.html", page_connect(sum(1 for p in ps if recommended(p)))); w("programs.html", page_programs(ps))
+    w("records.html", page_records(recs, set(ids), {p["id"] for p in warm}, {p["id"]: p["title"] for p in allp})); w("connect.html", page_connect(sum(1 for p in ps if recommended(p)))); w("programs.html", page_programs(ps))
     (out / "verify").mkdir()
     for f in ("RECORD_SCHEMA.md", "record.schema.json"):
         shutil.copy(ROOT / "verify" / f, out / "verify" / f)

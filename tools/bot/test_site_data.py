@@ -235,14 +235,14 @@ class TestPages(unittest.TestCase):
         html = B.page_records(recs, {"p1"})
         for v in ("pass", "fail", "error", "inconclusive", "revoked", "superseded"):
             self.assertIn(f'data-verdict="{v}"', html, v)
-            self.assertIn(f'data-v="{v}"', html, v)           # a filter button for each
-        self.assertIn("raw</a>", html)
-        self.assertIn("raw.githubusercontent.com/o/r/", html)
-        self.assertIn("legacy record", html)
-        self.assertIn("PR #7", html)
+            self.assertIn(f'<option value="{v}">', html, v)  # a filter option for each
+        self.assertIn('href="r/R-0002.html"', html)              # each row links to its record page
+        self.assertIn("legacy", html)
+        rp = B.page_record(recs[1], {"id": "p1", "title": "P one", "kind": "open"}, False)
+        self.assertIn("Pull request", rp)
+        self.assertIn("#7", rp)
         self.assertIn('id="r-problem"', html)
         self.assertNotIn("Public records of every check", html)       # wording matches what the log holds
-        self.assertIn("Not every CI run is here", html)
         self.assertIn("records.js", html)
         js = (B.SRC / "static" / "records.js").read_text()
         self.assertIn("dataset.verdict", js)

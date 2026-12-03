@@ -10,7 +10,7 @@
   function cap(x){return x.charAt(0).toUpperCase()+x.slice(1);}
   function show(raw){
     var v=(raw||'').trim().toUpperCase().replace(/^#/,'');if(!v){out.innerHTML='';return;}
-    render('<p class="muted">Looking it up…</p>');
+    out.innerHTML='<p class="muted small">Checking status…</p>';
     Promise.all([get('api/submissions.json'),get('api/claims.json'),get('api/records.json')]).then(function(d){
       var subs=(d[0]&&d[0].submissions)||[],cls=(d[1]&&d[1].claims)||[],recs=(d[2]&&d[2].records)||[],siteOk=!!(d[0]&&d[1]);
       var num=/^\d+$/.test(v)?parseInt(v,10):null;

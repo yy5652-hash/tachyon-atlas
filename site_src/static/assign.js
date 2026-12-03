@@ -26,6 +26,7 @@
     $('as-title').textContent=p.title;$('as-title').href=url;$('as-open').href=url;
     $('as-prompt').value=p.prompt;$('as-msg').textContent='Paste it into Claude Code, Codex or Cursor.';
     card.hidden=false;
+    if(go)go.hidden=true;
   }
   if(go)go.addEventListener('click',function(){pick();card.scrollIntoView({block:'nearest',behavior:'smooth'});});
   $('as-next').addEventListener('click',function(){pick();});
