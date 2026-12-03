@@ -598,6 +598,17 @@ def page_home(ps, warm=(), claims=(), recs=()):
         f'<h3>{TIER_KIND[k]}</h3><p>{E(TIER_SHORT[k])}</p>'
         f'<a class="more" href="list.html?tier={k}">{tc.get(k, 0)} problems {icon("arrow")}</a></article>'
         for k, v in TIERS.items())
+    solved = sum(1 for p in ps if p["status"] in ("resolved", "disproved") and p["verified_by"] != "none")
+    improved = sum(1 for p in ps if p["status"] == "improved")
+    working = len({c["problem"] for c in active_claims(claims)} & {p["id"] for p in ps})
+    pct = round(100 * solved / len(ps)) if ps else 0
+    ipct = round(100 * improved / len(ps)) if ps else 0
+    progress_html = (f'<div class="progress" aria-label="Progress">'
+                     f'<div class="pg-head"><span><b class="pg-n">{solved}</b> of {len(ps)} solved</span><span class="muted">{pct}%</span></div>'
+                     f'<div class="pg-bar" role="progressbar" aria-valuemin="0" aria-valuemax="{len(ps)}" aria-valuenow="{solved}" aria-label="{solved} of {len(ps)} problems solved">'
+                     f'<i class="pg-done" style="width:{pct}%"></i><i class="pg-imp" style="width:{ipct}%"></i></div>'
+                     f'<ul class="pg-stats"><li><b>{len(ps) - solved}</b> open</li><li><b>{improved}</b> with progress</li><li><b>{working}</b> being worked on</li>'
+                     f'<li><b>{ready_n}</b> auto-checked</li><li><a href="records.html"><b>{len(recs)}</b> checks logged</a></li></ul></div>')
     lp = latest_pass(recs)
     proof = ""
     if lp:
@@ -617,7 +628,7 @@ def page_home(ps, warm=(), claims=(), recs=()):
 <p class="lede">Get a problem, hand it to your agent, submit. A public check decides.</p>
 <p class="cta"><button type="button" class="btn btn-xl" id="as-go">Give me a problem</button> <a class="textlink" href="list.html">Browse all {len(ps)} {icon("arrow")}</a></p>
 {assign_box(pool)}
-<p class="muted small warm-link">First time? <a href="problems/warmup-cauchy-schwarz.html">Try the warm-up</a>: a known result that tests the whole loop in minutes.</p>
+{progress_html}
 <div class="join-line"><span class="muted small">Or give your agent the whole board:</span> <code id="join-text">{E(join_line)}</code> <button type="button" class="linkbtn" id="join-copy" data-copy="{E(join_line)}">Copy</button></div>
 </div></section>
 <div class="wrap">
