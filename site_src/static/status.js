@@ -40,7 +40,7 @@
           var rec=rs[0];
           var verdict={check_passed:'Check passed',check_failed:'Check failed',rejected:'Rejected',withdrawn:'Withdrawn'}[st]||null;
           if(conflict)verdict=null;
-          var recNote=rec?('<a href="records.html#'+esc(rec.id)+'">'+esc(rec.id)+'</a>: '+esc(rec.verdict)+(rec.revoked?' (revoked: '+esc(rec.revoked.reason||'')+')':'')):'Written once a maintainer labels the result.';
+          var recNote=rec?('<a href="r/'+esc(rec.id)+'.html">'+esc(rec.id)+'</a>: '+esc(rec.verdict)+(rec.revoked?' (revoked: '+esc(rec.revoked.reason||'')+')':'')):'Written once a maintainer labels the result.';
           var h='<p class="status-k">Submission '+esc(sid)+link+probLink+'</p>'+warn+'<ol class="timeline">'
             +step('Received','done',s?esc(s.date):'')
             +(dup?step('Marked as a duplicate','bad','Not counted. Close the older issue or ask a maintainer.')

@@ -16,6 +16,9 @@ import markdown
 import yaml
 
 import scoring
+import og as OGC
+
+OG_OK = OGC.OK
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = Path(__file__).resolve().parent
@@ -312,7 +315,7 @@ def av(name):
     return f"{name}?v={_VER[name]}"
 
 
-def layout(title, body, depth=0, active="", math=False, scripts=(), desc="", libs=(), head_extra="", path=None, root=None, noindex=False):
+def layout(title, body, depth=0, active="", math=False, scripts=(), desc="", libs=(), head_extra="", path=None, root=None, noindex=False, og=None):
     r = root if root is not None else "../" * depth
     nav = "".join(
         '<a href="%s%s"%s>%s</a>' % (r, h, ' aria-current="page"' if h == active else "", t) for h, t in NAVS)
@@ -338,7 +341,7 @@ def layout(title, body, depth=0, active="", math=False, scripts=(), desc="", lib
     if bu and not noindex:
         pg = path if path is not None else ("" if active == "index.html" else active)
         cu = E(CANON + pg)
-        img = E(CANON + "assets/og-image.png")
+        img = E(CANON + (og if og and OG_OK else "assets/og-image.png"))
         seo = (f'<link rel="canonical" href="{cu}"><meta property="og:type" content="website">'
                f'<meta property="og:site_name" content="{E(NAME)}"><meta property="og:title" content="{E(full_title)}">'
                f'<meta property="og:description" content="{d}"><meta property="og:url" content="{cu}">'
@@ -372,7 +375,7 @@ def layout(title, body, depth=0, active="", math=False, scripts=(), desc="", lib
 <p>Public alpha — results are subject to independent verification.</p>
 <p class="foot-links"><a href="{r}start.html">Get a problem</a> · <a href="{r}programs.html">Programs</a> · <a href="{r}prizes.html">Prizes</a> · <a href="{r}records.html">Verification log</a> · <a href="{r}contributing.html">Contribute</a> · <a href="{r}sources.html">Sources</a> · <a href="{r}contact.html">Contact</a> · <a href="{r}join.txt">join.txt</a> · <a href="{r}admin.html">Maintainers</a> · <a rel="noopener" href="{GH}">GitHub</a></p>
 </div></footer>
-{libtags}<script defer src="{r}assets/{av('app.js')}"></script><script defer src="{r}assets/{av('fx.js')}"></script>{sc}{math_tail}
+{libtags}<script defer src="{r}assets/{av('app.js')}"></script><script defer src="{r}assets/{av('share.js')}"></script><script defer src="{r}assets/{av('fx.js')}"></script>{sc}{math_tail}
 </body></html>"""
 
 
@@ -505,6 +508,81 @@ def latest_pass(recs):
     return sorted(ok, key=lambda x: (x.get("date", ""), x.get("id", "")))[-1] if ok else None
 
 
+def share_box(url, text, label="Share"):
+    """Copy link, copy a ready paragraph, post to X / LinkedIn, or the phone's share sheet. No trackers, no scripts from third parties."""
+    from urllib.parse import quote
+    x = f"https://x.com/intent/post?text={quote(text)}&url={quote(url)}"
+    li = f"https://www.linkedin.com/sharing/share-offsite/?url={quote(url)}"
+    return (f'<section class="sharebox" data-share-url="{E(url)}" data-share-text="{E(text)}" aria-label="{E(label)}">'
+            f'<h2 class="share-h">{E(label)}</h2><p class="share-text">{E(text)}</p>'
+            f'<div class="share-acts"><button type="button" class="btn share-native" hidden>Share…</button>'
+            f'<button type="button" class="btn ghost share-copytext">Copy text and link</button>'
+            f'<button type="button" class="btn ghost share-copylink">Copy link</button>'
+            f'<a class="textlink" rel="noopener" target="_blank" href="{E(x)}">Post on X</a>'
+            f'<a class="textlink" rel="noopener" target="_blank" href="{E(li)}">LinkedIn</a></div>'
+            f'<p class="share-msg muted small" role="status"></p></section>')
+
+
+def problem_share_text(p):
+    if p["kind"] == "warmup":
+        return f'Warm-up on Tachyon Atlas (a known result that tests the whole loop): {p["title"]}. Claim it, submit a Lean proof, and a public check decides.'
+    how = "an automatic public check decides" if p["checker_ready"] else REQ[p["verification"]].lower()
+    return f'Open problem in physics: {p["title"]}. {how[0].upper() + how[1:]}. Try it yourself or point your AI agent at it.'
+
+
+def record_share_text(r, title, warm):
+    v = r["verdict"]
+    who = ", ".join(c.get("name", "") for c in (r.get("contributors") or []) if c.get("name"))
+    if r.get("revoked"):
+        return f'Record {r["id"]} on Tachyon Atlas ({title}) was revoked.'
+    if v == "pass":
+        what = "Warm-up (a known result) verified" if warm else "Verified"
+        return f'{what} on Tachyon Atlas: {title}. Record {r["id"]}, checked by {method_of(r)}' + (f', by {who}' if who else "") + "."
+    return f'Logged on Tachyon Atlas: {title}, record {r["id"]} ({VERDICTS.get(v, v).lower()}). Failed routes are public too, so nobody repeats them.'
+
+
+def method_of(r):
+    cid = str((r.get("checker") or {}).get("id", ""))
+    if cid.startswith("lean"):
+        return "a Lean proof and public CI"
+    if cid.startswith("certified"):
+        return "an exact certificate and a public checker"
+    if cid.startswith("review"):
+        return "two maintainers' review"
+    return "a public check"
+
+
+def page_record(r, problem, warm):
+    base = CANON
+    title = problem["title"] if problem else r["problem_id"]
+    url = f"{base}r/{r['id']}.html"
+    v = "revoked" if r.get("revoked") else r["verdict"]
+    head = {"pass": ("Verified", "ok"), "fail": ("Check failed", "bad"), "error": ("Check error", "bad"), "inconclusive": ("Inconclusive", "bad"), "revoked": ("Revoked", "bad")}[v]
+    who = "".join(f'<li>{E(c.get("name", ""))} <span class="muted small">{E(c.get("kind", ""))}{(" · " + E(c.get("ref"))) if c.get("ref") else ""}{(" · " + E(c.get("role"))) if c.get("role") else ""}</span></li>' for c in (r.get("contributors") or [])) or '<li class="muted">none listed</li>'
+    bd = r.get("binding") or {}
+    facts = []
+    if bd.get("pr_number"):
+        facts.append(f'Pull request <a rel="noopener" href="{GH}/pull/{E(bd["pr_number"])}">#{E(bd["pr_number"])}</a>')
+    if r.get("commit"):
+        facts.append(f'Commit <code>{E(str(r["commit"])[:12])}</code>')
+    if bd.get("job_name"):
+        facts.append(f'Job “{E(bd["job_name"])}”' + (f' (<a rel="noopener" href="{E(safe_url(bd.get("job_url")))}">log</a>)' if safe_url(bd.get("job_url")) else ""))
+    eu = safe_url((r.get("evidence") or {}).get("url"))
+    facts.append(f'Evidence SHA-256 <code>{E(str((r.get("evidence") or {}).get("sha256", ""))[:16])}…</code>' + (f' (<a rel="noopener" href="{E(eu)}">file</a>)' if eu else ""))
+    facts.append(f'Checked by {E(method_of(r))}; checker {E(str((r.get("checker") or {}).get("id", "")))} {E(str((r.get("checker") or {}).get("version", "")))}')
+    plink = f'<a href="../problems/{E(r["problem_id"])}.html">{E(title)}</a>'
+    body = f"""<div class="wrap prose rec-page">{crumbs(("Atlas", "../index.html"), ("Verification log", "../records.html"), (r["id"], None))}
+<p class="rec-badge rec-{head[1]}">{head[0]}</p>
+<h1>{E(title)}</h1>
+<p class="page-lede">Record <b>{E(r["id"])}</b> · {E(dstr(r["date"]))} · submission {E(r.get("submission_id", ""))}{' · <span class="chip warm">Warm-up: a known result</span>' if warm else ''}</p>
+<h2>Who</h2><ul class="plain">{who}</ul>
+<h2>What was checked</h2><ul>{"".join(f"<li>{x}</li>" for x in facts)}</ul>
+<p class="muted small">This page is generated from <code>records/{E(r.get("submission_id", ""))}.json</code>. Problem: {plink}. Every outcome is public, including failures.</p>
+{share_box(url, record_share_text(r, title, warm), "Share this result")}
+</div>"""
+    return layout(f"{head[0]}: {title}", body, 1, "records.html", desc=record_share_text(r, title, warm), path=f"r/{r['id']}.html", og=f"r/{r['id']}.png")
+
+
 # ------------------------------------------------------------------- pages
 def page_home(ps, warm=(), claims=(), recs=()):
     tc = {}
@@ -527,7 +605,7 @@ def page_home(ps, warm=(), claims=(), recs=()):
         pt = next((w["title"] for w in warm if w["id"] == lp["problem_id"]), lp["problem_id"])
         bits = [f'PR #{b["pr_number"]}' if b.get("pr_number") else "", f'job “{E(b["job_name"])}”' if b.get("job_name") else "", f'commit <code>{E(str(b.get("head_sha", ""))[:7])}</code>' if b.get("head_sha") else ""]
         proof = (f'<section class="band proof" aria-labelledby="proof"><div class="band-h"><h2 id="proof">The pipeline works end to end</h2><a class="more" href="records.html">All records {icon("arrow")}</a></div>'
-                 f'<div class="proof-card rv"><p class="proof-k">Record {E(lp["id"])} · {E(str(lp["date"])[:10])}</p>'
+                 f'<div class="proof-card rv"><p class="proof-k"><a href="r/{E(lp["id"])}.html">Record {E(lp["id"])}</a> · {E(str(lp["date"])[:10])}</p>'
                  f'<p class="proof-t"><b>Passed.</b> {E(pt)}: a Lean proof submitted as a pull request, built by public CI and recorded, bound to {", ".join(x for x in bits if x)}.</p>'
                  f'<p class="muted small">This is a warm-up, a known result used to test the loop. No open problem is resolved yet; the first one will be recorded the same way.</p></div></section>')
     body = f"""<script>{INTRO_PRE}</script>
@@ -810,9 +888,10 @@ def page_problem(p, claims=(), bot_subs=(), score=None, recs=()):
 <section><h2>Submissions</h2>{subs}</section>
 <section><h2>Activity log</h2>{act}</section>
 {credit}
+{share_box(f"{CANON}problems/{pid}.html", problem_share_text(p), "Share this problem")}
 </div></div>
 </div>"""
-    return layout(p["title"], body, 1, "list.html", math=True, desc=f"{p['title']}: {STATUSES[p['status']].lower()} {FIELDS[p['field']].lower()} problem; {REQ[p['verification']].lower()}. " + re.sub(r"\s+", " ", str(p['contract']))[:110].rstrip() + "...", path=f"problems/{pid}.html")
+    return layout(p["title"], body, 1, "list.html", math=True, og=f"problems/{pid}.og.png", desc=f"{p['title']}: {STATUSES[p['status']].lower()} {FIELDS[p['field']].lower()} problem; {REQ[p['verification']].lower()}. " + re.sub(r"\s+", " ", str(p['contract']))[:110].rstrip() + "...", path=f"problems/{pid}.html")
 
 
 def verified_by_text(p):
@@ -1175,7 +1254,7 @@ def page_records(recs, ids, warm=frozenset()):
                    ("" if bd else "legacy record: not bound to a run") + "</span>"
             eu, ru = safe_url(r["evidence"].get("url")), safe_url(raw_evidence_url(r["evidence"]))
             ev = f'<code>{E(str(r["evidence"]["sha256"])[:12])}</code>' + (f' <a rel="noopener" href="{E(eu)}">page</a>' if eu else "") + (f' <a rel="noopener" href="{E(ru)}">raw</a>' if ru else "")
-            rows += (f'<tr id="{E(r["id"])}" data-verdict="{E(state)}" data-problem="{E(pid)}"><td>{E(dstr(r["date"]))}<br><span class="muted small">{E(r["id"])}</span></td><td>{pl}<br><span class="muted small">{E(r["submission_id"])}</span></td><td>{verd}{bind}</td>'
+            rows += (f'<tr id="{E(r["id"])}" data-verdict="{E(state)}" data-problem="{E(pid)}"><td>{E(dstr(r["date"]))}<br><a class="small" href="r/{E(r["id"])}.html">{E(r["id"])}</a></td><td>{pl}<br><span class="muted small">{E(r["submission_id"])}</span></td><td>{verd}{bind}</td>'
                      f'<td>{E(r["checker"].get("id", ""))} {E(r["checker"].get("version", ""))}</td>'
                      f'<td>{ev}</td><td>{rv}</td><td>{log}</td></tr>')
         counts = {}
@@ -1796,6 +1875,22 @@ def main():
     adm = admin_data(allp, claims, bot_subs, recs, disputes, proposals, digests)
     w("admin.html", page_admin(adm))
     (out / "api" / "admin.json").write_text(dump(adm), encoding="utf-8")
+    (out / "r").mkdir()
+    pmap = {p["id"]: p for p in allp}
+    for rr in recs:
+        pr = pmap.get(rr["problem_id"])
+        warm_r = bool(pr and pr["kind"] == "warmup")
+        w(f"r/{rr['id']}.html", page_record(rr, pr, warm_r))
+        if OG_OK:
+            v = "revoked" if rr.get("revoked") else rr["verdict"]
+            OGC.card(out / "r" / f"{rr['id']}.png", f"Verification record {rr['id']}" + (" · warm-up" if warm_r else ""), pr["title"] if pr else rr["problem_id"],
+                     [method_of(rr), ", ".join(c.get("name", "") for c in (rr.get("contributors") or []))[:80]],
+                     {"pass": "VERIFIED", "fail": "CHECK FAILED", "error": "CHECK ERROR", "inconclusive": "INCONCLUSIVE", "revoked": "REVOKED"}[v], v == "pass")
+    if OG_OK:
+        for p in allp:
+            OGC.card(out / "problems" / f"{p['id']}.og.png", ("Warm-up · known result" if p["kind"] == "warmup" else f"Open problem · {FIELDS[p['field']]}"), p["title"],
+                     [REQ[p["verification"]], "Automatic check" if p["checker_ready"] else "Checked by people", STATUSES[p["status"]]],
+                     "OPEN · AUTO-CHECKED" if (p["checker_ready"] and p["status"] in ("open", "improved") and p["kind"] == "open") else None)
     for p in allp:
         w(f"problems/{p['id']}.html", page_problem(p, claims, [x for x in bot_subs if x["problem"] == p["id"]], scores[p["id"]], recs))
         w(f"problems/{p['id']}.md", p["raw"])

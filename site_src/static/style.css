@@ -503,3 +503,13 @@ tr.hit td{background:color-mix(in srgb,var(--ok) 10%,transparent)}
 .hero .cta{margin-top:var(--s4)}
 .hero .laser{margin-bottom:var(--s3)}
 @media (max-height:700px){.hero h1{font-size:clamp(1.9rem,3.8vw,2.8rem)}.hero-in{padding-top:var(--s4)}}
+
+.sharebox{border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:var(--s5);margin:var(--s6) 0}
+.sharebox .share-h{font-size:1.1rem;margin:0 0 var(--s2);border:0;padding:0;counter-increment:none}
+.sharebox .share-h::before{content:none}
+.share-text{margin:0 0 var(--s3);color:var(--muted)}
+.share-acts{display:flex;flex-wrap:wrap;gap:var(--s2) var(--s3);align-items:center}
+.share-acts .btn{margin:0;min-height:42px;padding:0 16px;font-size:.92rem}
+.rec-badge{display:inline-block;font:600 .85rem var(--font);border-radius:999px;padding:4px 14px;margin:var(--s4) 0 0;border:1px solid}
+.rec-ok{color:var(--ok);border-color:var(--ok)}.rec-bad{color:var(--bad);border-color:var(--bad)}
+.rec-page h1{margin-top:var(--s3)}
