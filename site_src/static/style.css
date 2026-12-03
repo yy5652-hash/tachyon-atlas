@@ -524,3 +524,32 @@ tr.hit td{background:color-mix(in srgb,var(--ok) 10%,transparent)}
 .pg-stats{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:4px 16px;font-size:.85rem;color:var(--muted)}
 .pg-stats b{color:var(--text);font-variant-numeric:tabular-nums}
 .pg-stats a{color:inherit;text-decoration:none}.pg-stats a:hover{text-decoration:underline}
+
+/* v4 hero: JWST photograph (NASA, ESA, CSA, STScI), dark only inside the hero, fading into the page */
+.hero-photo{--text:#f4f6fa;--muted:#c3cad6;--line:rgba(255,255,255,.16);--line2:rgba(255,255,255,.3);--surface:rgba(12,15,22,.78);--bg:rgba(8,10,16,.6);--bg2:rgba(255,255,255,.08);--focus:#fff;--ok:#7ee0a6;
+  color:var(--text);background:#05070b;min-height:min(88vh,46rem);min-height:min(88svh,46rem)}
+.hero-photo .hero-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:60% 40%;z-index:0}
+@keyframes hero-drift{from{transform:scale(1.04)}to{transform:scale(1.12) translate(-1.5%,-1%)}}
+.hero-photo::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;
+  background:linear-gradient(90deg,rgba(5,7,11,.88) 0%,rgba(5,7,11,.62) 38%,rgba(5,7,11,.15) 72%,rgba(5,7,11,0) 100%),linear-gradient(180deg,rgba(5,7,11,0) 70%,var(--page-bg,#f4f6f9) 100%)}
+.hero-photo .hero-in{z-index:2}
+.hero-photo .eyebrow{color:var(--muted)}
+.hero-photo .btn{background:#f4f6fa;color:#05070b;border-color:#f4f6fa}
+.hero-photo .btn:hover{background:#fff;color:#05070b}
+.hero-photo .btn.ghost{background:transparent;color:#f4f6fa;border-color:rgba(255,255,255,.5)}
+.hero-photo .btn.ghost:hover{background:rgba(255,255,255,.12);color:#fff}
+.hero-photo .btn-xl{box-shadow:0 10px 30px -12px rgba(0,0,0,.7)}
+.hero-photo a,.hero-photo .textlink,.hero-photo .linkbtn{color:#f4f6fa}
+.hero-photo .assign-card{background:rgba(12,15,22,.86);border-color:rgba(255,255,255,.14);backdrop-filter:blur(6px)}
+.hero-photo .join-line code{background:rgba(12,15,22,.7);border-color:rgba(255,255,255,.18);color:#e8ecf2}
+.hero-photo .pg-bar{background:rgba(255,255,255,.18)}
+.hero-credit{position:absolute;right:12px;bottom:10px;z-index:2;margin:0;font:400 .7rem/1.3 var(--font);color:rgba(60,66,78,.85);max-width:44ch;text-align:right}
+.hero-photo .laser{background:#f4f6fa}
+:root{--page-bg:#f4f6f9}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--page-bg:#05070b}}
+:root[data-theme="dark"]{--page-bg:#05070b}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .hero-credit{color:rgba(200,206,216,.7)}}
+:root[data-theme="dark"] .hero-credit{color:rgba(200,206,216,.7)}
+@media (max-width:700px){.hero-photo::before{background:linear-gradient(180deg,rgba(5,7,11,.55) 0%,rgba(5,7,11,.78) 45%,rgba(5,7,11,.7) 80%,var(--page-bg,#f4f6f9) 100%)}.hero-photo .hero-img{object-position:55% 30%}}
+@media (prefers-reduced-motion:reduce){.hero-photo .hero-img{animation:none}}
+html.rm .hero-photo .hero-img{animation:none}

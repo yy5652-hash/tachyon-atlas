@@ -619,8 +619,8 @@ def page_home(ps, warm=(), claims=(), recs=()):
                  f'<div class="proof-card rv"><p class="proof-k"><a href="r/{E(lp["id"])}.html">Record {E(lp["id"])}</a> · {E(str(lp["date"])[:10])}</p>'
                  f'<p class="proof-t"><b>Passed.</b> {E(pt)}: a Lean proof submitted as a pull request, built by public CI and recorded, bound to {", ".join(x for x in bits if x)}.</p>'
                  f'<p class="muted small">This is a warm-up, a known result used to test the loop. No open problem is resolved yet; the first one will be recorded the same way.</p></div></section>')
-    body = f"""<script>{INTRO_PRE}</script>
-<section class="hero" id="hero"><canvas id="ev" aria-hidden="true"></canvas>
+    body = f"""<section class="hero hero-photo" id="hero"><img class="hero-img" src="assets/hero-1440.webp" srcset="assets/hero-800.webp 800w, assets/hero-1440.webp 1440w, assets/hero-2400.webp 2400w" sizes="100vw" alt="" fetchpriority="high">
+<p class="hero-credit">Image: NASA, ESA, CSA, STScI · galaxy cluster SMACS 0723, whose gravity bends the light of the galaxies behind it</p>
 <div class="wrap hero-in" id="hero-in">
 <p class="eyebrow">{len(ps)} open problems · {ready_n} with an automatic check · public alpha</p>
 <h1>Open physics problems, settled by checks.</h1>
@@ -643,7 +643,7 @@ def page_home(ps, warm=(), claims=(), recs=()):
 <li class="rv"><b>Submit</b> what the contract asks. Automatic checks run in public CI.</li>
 <li class="rv"><b>Track</b> it on the <a href="status.html">status page</a>. A record is written for every outcome.</li></ol></section>
 </div>"""
-    return layout("", body, 0, "index.html", scripts=("home.js", "assign.js"), libs=("gsap",), desc=f"Tachyon Atlas lists {len(ps)} open problems in physics. Get one in a click, hand it to your agent, submit; a result counts only when its check passes.")
+    return layout("", body, 0, "index.html", scripts=("assign.js",), desc=f"Tachyon Atlas lists {len(ps)} open problems in physics. Get one in a click, hand it to your agent, submit; a result counts only when its check passes.")
 
 
 def page_status(claims=(), bot_subs=(), recs=(), titles=None):
