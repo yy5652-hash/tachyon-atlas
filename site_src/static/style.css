@@ -586,3 +586,8 @@ html.rm .hero-photo .hero-img{animation:none}
 .rules{margin-top:var(--s6)}.rules summary{cursor:pointer;font-weight:600}
 .prompt-line{margin:var(--s4) 0 var(--s3)}
 .prompt-line code{display:block;white-space:normal;overflow-wrap:anywhere;font-size:1rem;padding:14px 16px;border-radius:10px;background:var(--surface);border:1px solid var(--line)}
+/* v5 hero: taller scene, text block sits a little lower, optically centred */
+.hero-photo{min-height:min(84vh,50rem);min-height:min(84svh,50rem);align-items:center}
+.hero-photo .hero-in{padding-top:var(--s7);padding-bottom:var(--s7)}
+@media (max-width:700px){.hero-photo{min-height:min(80svh,40rem)}}
+@media (max-height:620px){.hero-photo{min-height:0}.hero-photo .hero-in{padding-top:var(--s5)}}
