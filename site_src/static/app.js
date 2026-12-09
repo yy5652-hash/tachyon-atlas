@@ -19,7 +19,7 @@
     if(!cur){cur=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}
     var next=cur==='dark'?'light':'dark';
     root.setAttribute('data-theme',next);
-    try{localStorage.setItem('theme',next)}catch(e){}
+    try{if(window.TAConsent&&TAConsent.has('preferences')){localStorage.setItem('theme',next)}else{sessionStorage.setItem('theme',next)}}catch(e){}
   });}
   var btn=document.getElementById('copy'),ta=document.getElementById('prompt'),msg=document.getElementById('copied');
   if(btn&&ta){btn.addEventListener('click',function(){

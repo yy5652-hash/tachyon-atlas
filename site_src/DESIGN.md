@@ -9,7 +9,7 @@ Clean sans-serif, laser / holographic ripple material, a scroll-driven vortex as
 4. **Works without JS.** Pages render fully; filtering, counters, reveals, smooth scroll and WebGL are enhancements.
 
 ## Type
-Inter (variable, Google Fonts, `display=swap`) then Helvetica Neue / system UI, with PingFang SC / Noto Sans SC / Microsoft YaHei for Chinese. Weights: headlines and numerals 700 (hero tracking -0.035em, h2/h3 600-700), body 400 (lede and contract text 500), labels, buttons, nav and badges 500-600. No hairline weights anywhere. Mono for code.
+Inter (variable, self-hosted woff2 from Fontsource, `font-display:swap`; JetBrains Mono likewise) then Helvetica Neue / system UI, with PingFang SC / Noto Sans SC / Microsoft YaHei for Chinese. Weights: headlines and numerals 700 (hero tracking -0.035em, h2/h3 600-700), body 400 (lede and contract text 500), labels, buttons, nav and badges 500-600. No hairline weights anywhere. Mono for code.
 
 | Token | Size | Use |
 |---|---|---|
@@ -120,3 +120,6 @@ GSAP 3.12.5 (cdnjs, home only), Lenis 1.1.13 (jsDelivr), KaTeX 0.16.9 on problem
 - New pages in the same instrument style (mono crumbs, hairline cards, numbered h2s, `void` empty state): connect.html (boxed one-line prompt, copy button, per-tool notes), programs.html (3 groups of cards, task-type table), records.html (table, empty state "No verified results yet"). how-it-works gains the three-labels section, a "What each method can and cannot claim" table and a governance section.
 - Problem page: contract readout shows Required / Verified by / Status; sidebar adds protocol line and Claim / Submit / Release buttons (prefilled GitHub issue forms); Submissions list above the activity log.
 - Status colours: open and improved cyan; claimed_resolved and disputed amber; resolved green; disproved rose. Nav now has nine items and wraps to two rows at desktop width.
+
+## Update 2026-12-09 (cookie consent)
+- Bottom banner (surface, hairline, 2px radius, mono eyebrow): Reject all and Accept all are identical solid ink buttons, Customize is ghost. Settings is a native `<dialog>` with one switch (Preferences: theme across visits); nothing pre-ticked. Footer has "Cookie settings" and "Cookie policy" (cookies.html). Choice in cookie `ta_consent` (180 days); Global Privacy Control = Reject all. Other scripts: `TAConsent.has('preferences')` or the `ta:consent` event. Fonts are self-hosted, so no third-party font requests.

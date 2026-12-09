@@ -255,14 +255,15 @@ def render_md(body):
 NAVS = [("list.html", "Problems"), ("submit.html", "Submit"), ("status.html", "Status"), ("connect.html", "Connect"),
         ("how-it-works.html", "How it works"), ("leaderboard.html", "Leaderboard")]
 
-THEME_JS = ("try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')"
+THEME_JS = ("try{var t=localStorage.getItem('theme')||sessionStorage.getItem('theme');if(t==='light'||t==='dark')"
             "document.documentElement.setAttribute('data-theme',t)}catch(e){}"
             # reduced motion: OS setting, or ?motion=reduce (remembered for the tab; ?motion=full clears it)
             "var rm=false;try{rm=matchMedia('(prefers-reduced-motion: reduce)').matches;"
             "var q=/[?&]motion=(reduce|full)/.exec(location.search);"
             "if(q){sessionStorage.setItem('motion',q[1])}var m=sessionStorage.getItem('motion');"
             "if(m==='reduce')rm=true;else if(m==='full')rm=false}catch(e){}"
-            "window.__reduce=rm;document.documentElement.classList.add(rm?'rm':'fx');")
+            "window.__reduce=rm;document.documentElement.classList.add(rm?'rm':'fx');"
+            "if(!/(?:^|;\\s*)ta_consent=1\\./.test(document.cookie)&&navigator.globalPrivacyControl!==true)document.documentElement.classList.add('cc-ask');")
 
 # Home intro gate: runs before the hero paints. Adds html.intro only when motion is on and the intro has not played this session.
 INTRO_PRE = ("try{var d=document.documentElement;if(!window.__reduce&&!d.classList.contains('rm')&&(!sessionStorage.getItem('ta_intro')||/[?&]intro(=1|T=)/.test(location.search))"
@@ -300,7 +301,6 @@ def async_css(href, extra=""):
             f'<noscript><link rel="stylesheet" href="{href}"{extra}></noscript>')
 
 
-FONT_CSS = "https://fonts.googleapis.com/css2?family=Inter:wght@400..700&family=JetBrains+Mono:wght@400;500&display=swap"
 
 
 import hashlib
@@ -313,6 +313,24 @@ def av(name):
         f = SRC / "static" / name
         _VER[name] = hashlib.sha256(f.read_bytes()).hexdigest()[:10] if f.exists() else "0"
     return f"{name}?v={_VER[name]}"
+
+
+def consent_ui(r):
+    """Cookie banner (shown by html.cc-ask) and the settings dialog. Reject and Accept look the same; nothing is pre-ticked."""
+    return f"""<section class="cc" id="cc" aria-labelledby="cc-t" aria-describedby="cc-d">
+<p class="cc-t" id="cc-t">Cookies</p>
+<p id="cc-d">We use one cookie to remember this choice. With your permission we also remember your light/dark theme between visits. No analytics, no ads, no tracking. <a href="{r}cookies.html">Cookie policy</a></p>
+<div class="cc-acts"><button type="button" class="btn" data-cc="reject">Reject all</button><button type="button" class="btn" data-cc="accept">Accept all</button><button type="button" class="btn ghost" data-cc="open">Customize</button></div>
+</section>
+<dialog class="ccd" id="ccd" aria-labelledby="ccd-t">
+<h2 id="ccd-t">Cookie settings</h2>
+<p>Choose what this site may store in your browser. You can change this at any time from "Cookie settings" at the bottom of every page. Details: <a href="{r}cookies.html">cookie policy</a>.</p>
+<div class="cc-row"><b id="cc-n">Strictly necessary</b><span class="cc-fixed">Always on</span><span class="cc-d">Remembers your cookie choice (cookie <code>ta_consent</code>) and keeps per-tab settings such as reduced motion. The site cannot work as designed without these.</span></div>
+<div class="cc-row"><label for="cc-pref"><b>Preferences</b></label><input class="cc-sw" type="checkbox" role="switch" id="cc-pref" name="preferences" aria-describedby="cc-pref-d"><span class="cc-d" id="cc-pref-d">Remembers your light/dark theme across visits (browser storage <code>theme</code>). Off: the theme is kept for this tab only.</span></div>
+<div class="cc-row"><b>Analytics and advertising</b><span class="cc-fixed">None used</span><span class="cc-d">This site runs no analytics, advertising or tracking scripts.</span></div>
+<p class="cc-gpc" hidden>Your browser sends a Global Privacy Control signal, so optional storage stays off unless you turn it on here.</p>
+<div class="cc-acts"><button type="button" class="btn" data-cc="reject">Reject all</button><button type="button" class="btn" data-cc="accept">Accept all</button><button type="button" class="btn ghost" data-cc="save">Save choices</button></div>
+</dialog>"""
 
 
 def layout(title, body, depth=0, active="", math=False, scripts=(), desc="", libs=(), head_extra="", path=None, root=None, noindex=False, og=None):
@@ -359,7 +377,7 @@ def layout(title, body, depth=0, active="", math=False, scripts=(), desc="", lib
 <link rel="icon" type="image/svg+xml" href="{r}assets/favicon.svg"><link rel="icon" type="image/png" sizes="32x32" href="{r}assets/favicon-32.png"><link rel="apple-touch-icon" href="{r}assets/apple-touch-icon.png">
 <meta name="theme-color" content="#05070b" media="(prefers-color-scheme: dark)"><meta name="theme-color" content="#f4f6f9" media="(prefers-color-scheme: light)">
 <script>{THEME_JS}</script>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>{async_css(FONT_CSS)}
+<link rel="preload" href="{r}assets/font-inter-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{r}assets/{av('style.css')}">{math_head}{head_extra}
 </head><body>
 {SPRITE}
@@ -373,9 +391,10 @@ def layout(title, body, depth=0, active="", math=False, scripts=(), desc="", lib
 <footer class="foot"><div class="wrap">
 <p class="foot-mono">{E(NAME)} · open problems in physics</p>
 <p>Public alpha — results are subject to independent verification.</p>
-<p class="foot-links"><a href="{r}start.html">Get a problem</a> · <a href="{r}programs.html">Programs</a> · <a href="{r}prizes.html">Prizes</a> · <a href="{r}records.html">Verification log</a> · <a href="{r}contributing.html">Contribute</a> · <a href="{r}sources.html">Sources</a> · <a href="{r}contact.html">Contact</a> · <a href="{r}join.txt">join.txt</a> · <a href="{r}admin.html">Maintainers</a> · <a rel="noopener" href="{GH}">GitHub</a></p>
+<p class="foot-links"><a href="{r}start.html">Get a problem</a> · <a href="{r}programs.html">Programs</a> · <a href="{r}prizes.html">Prizes</a> · <a href="{r}records.html">Verification log</a> · <a href="{r}contributing.html">Contribute</a> · <a href="{r}sources.html">Sources</a> · <a href="{r}contact.html">Contact</a> · <a href="{r}cookies.html">Cookie policy</a> · <button type="button" class="linkbtn" data-cc="open">Cookie settings</button> · <a href="{r}join.txt">join.txt</a> · <a href="{r}admin.html">Maintainers</a> · <a rel="noopener" href="{GH}">GitHub</a></p>
 </div></footer>
-{libtags}<script defer src="{r}assets/{av('app.js')}"></script><script defer src="{r}assets/{av('share.js')}"></script><script defer src="{r}assets/{av('fx.js')}"></script>{sc}{math_tail}
+{consent_ui(r)}
+{libtags}<script defer src="{r}assets/{av('app.js')}"></script><script defer src="{r}assets/{av('share.js')}"></script><script defer src="{r}assets/{av('fx.js')}"></script><script defer src="{r}assets/{av('consent.js')}"></script>{sc}{math_tail}
 </body></html>"""
 
 
@@ -1324,6 +1343,38 @@ def page_connect(nrec=0):
     return layout("Connect your agent", body, 0, "connect.html", desc="Connect an AI agent to Tachyon Atlas with one line: it reads join.txt and follows the claim, submit and release protocol. Notes for Claude Code, Codex, Cursor and Gemini CLI.")
 
 
+def page_cookies():
+    """Cookie policy: every cookie and storage key the site writes, and every third-party request it makes."""
+    store = [
+        ("ta_consent", "Cookie, first party", "Strictly necessary", "Remembers your cookie choice (version, whether preferences are allowed, how it was set, date). Set when you choose, or automatically as \u201cReject all\u201d if your browser sends Global Privacy Control.", "180 days"),
+        ("theme", "localStorage, first party", "Preferences (only with consent)", "Your light/dark theme, so it stays the same on your next visit. Written only after you allow preferences; removed when you reject them.", "Until you clear it or withdraw consent"),
+        ("theme", "sessionStorage, first party", "Strictly necessary", "Your light/dark theme for this tab when preferences are off.", "Until the tab closes"),
+        ("motion", "sessionStorage, first party", "Strictly necessary", "Reduced-motion setting chosen with ?motion=reduce or ?motion=full.", "Until the tab closes"),
+        ("ta_intro", "sessionStorage, first party", "Strictly necessary", "Plays the home-page opening animation once per tab.", "Until the tab closes"),
+        ("ta_last", "sessionStorage, first party", "Strictly necessary", "\u201cGive me a problem\u201d avoids showing you the same problem twice in a row.", "Until the tab closes"),
+    ]
+    third = [
+        ("cdnjs.cloudflare.com", "GSAP (home page) and KaTeX (problem pages) script and style files", "Home and problem pages", "No cookies. Files are pinned by version and integrity hash."),
+        ("api.github.com", "Live claim status read from the public issue tracker", "Status page", "No cookies; sent without credentials."),
+        ("Cloudflare (tachyonatlas.com)", "Delivery and security for the whole site", "All pages", "No cookies today. If Cloudflare's bot protection challenges a visitor it may set a strictly necessary security cookie such as __cf_bm or cf_clearance (up to 30 minutes / 1 year)."),
+    ]
+    srows = "".join(f"<tr><th scope=\"row\"><code>{E(a)}</code></th><td>{E(b)}</td><td>{E(c)}</td><td>{E(d)}</td><td>{E(e)}</td></tr>" for a, b, c, d, e in store)
+    trows = "".join(f"<tr><th scope=\"row\">{E(a)}</th><td>{E(b)}</td><td>{E(c)}</td><td class=\"muted\">{E(d)}</td></tr>" for a, b, c, d in third)
+    body = f"""<div class="wrap prose">{page_head([("Atlas", "index.html"), ("Cookie policy", None)], "Cookie policy", "What this site stores in your browser, and why.", "COOKIES")}
+<p>Tachyon Atlas runs no analytics, advertising or tracking. It writes one cookie (your cookie choice) and a few browser-storage keys that make the site work. Remembering your theme between visits is the only optional item and needs your permission. Fonts are served from this site, not from a third party.</p>
+<p><button type="button" class="btn ghost" data-cc="open">Change cookie settings</button></p>
+<h2 id="stored">What we store</h2>
+<div class="table-scroll"><table class="cookie-table"><thead><tr><th scope="col">Name</th><th scope="col">Type</th><th scope="col">Category</th><th scope="col">Purpose</th><th scope="col">Expires</th></tr></thead><tbody>{srows}</tbody></table></div>
+<h2 id="third-party">Third-party requests</h2>
+<p>These services receive your IP address and browser details when a page loads files from them, as any web server does. None of them sets cookies through this site.</p>
+<div class="table-scroll"><table class="cookie-table"><thead><tr><th scope="col">Service</th><th scope="col">What for</th><th scope="col">Where</th><th scope="col">Cookies</th></tr></thead><tbody>{trows}</tbody></table></div>
+<p>Links to GitHub, X or LinkedIn open those sites, which have their own cookie policies.</p>
+<h2 id="choices">Your choices</h2>
+<p>On your first visit a banner offers <b>Reject all</b>, <b>Accept all</b> and <b>Customize</b>. Nothing optional is on until you accept it. If your browser sends a Global Privacy Control signal we treat it as \u201cReject all\u201d. Your choice is kept for 180 days; after that, or if this policy changes, we ask again. Use \u201cCookie settings\u201d at the bottom of any page to change it.</p>
+<p class="muted small">Last updated 2026-12-09. Questions: see <a href="contact.html">Contact</a>.</p></div>"""
+    return layout("Cookie policy", body, 0, "cookies.html", desc="Cookies and browser storage used by Tachyon Atlas: one consent cookie, an optional theme preference, no analytics or ads.")
+
+
 def page_contact():
     em = CFG.get("contact_email", "")
     rows = [
@@ -1853,7 +1904,7 @@ def main():
     w("index.html", page_home(ps, warm, claims, recs)); w("start.html", page_start(ps, claims)); w("submit.html", page_submit(ps)); w("status.html", page_status(claims, bot_subs, recs, {p["id"]: p["title"] for p in allp}))
     w("list.html", page_list(ps, warm))
     w("leaderboard.html", page_leaderboard(allp, recs, bot_subs)); w("prizes.html", page_prizes(ps))
-    w("how-it-works.html", page_how()); w("contributing.html", page_contrib()); w("contact.html", page_contact())
+    w("how-it-works.html", page_how()); w("contributing.html", page_contrib()); w("contact.html", page_contact()); w("cookies.html", page_cookies())
     w("sources.html", page_sources(ps))
     w("records.html", page_records(recs, set(ids), {p["id"] for p in warm}, {p["id"]: p["title"] for p in allp})); w("connect.html", page_connect(sum(1 for p in ps if recommended(p)))); w("programs.html", page_programs(ps))
     (out / "verify").mkdir()
@@ -1914,7 +1965,7 @@ def main():
 <p class="cta"><a class="btn" href="{rp}list.html">Browse problems</a> <a class="btn ghost" href="{rp}index.html">Home</a></p>
 <svg class="nf-art" viewBox="0 0 400 120" aria-hidden="true" focusable="false"><path d="M0 60h400M200 0v120"/><circle cx="200" cy="60" r="38"/><circle cx="200" cy="60" r="3" class="fill"/><path d="M0 26C90 26 150 44 190 56M0 94C90 94 150 76 190 64"/></svg></div>"""
     w("404.html", layout("Page not found", nf, 0, "", root=rp, noindex=True, desc="Page not found."))
-    pages = ["", "list.html", "programs.html", "connect.html", "records.html", "leaderboard.html", "prizes.html", "how-it-works.html", "contributing.html", "sources.html", "contact.html", "start.html", "status.html", "submit.html"]
+    pages = ["", "list.html", "programs.html", "connect.html", "records.html", "leaderboard.html", "prizes.html", "how-it-works.html", "contributing.html", "sources.html", "contact.html", "cookies.html", "start.html", "status.html", "submit.html"]
     today = max(p["updated"] for p in ps)
     urls = [(bu + pg, today) for pg in pages] + [(f"{bu}problems/{p['id']}.html", p["updated"]) for p in allp]
     w("sitemap.xml", '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'

@@ -1,4 +1,11 @@
 /* Tachyon Atlas: instrument style. Hairlines, 2px radii, ink text, mono labels. Original CSS only. See site_src/DESIGN.md */
+/* self-hosted web fonts (SIL OFL 1.1, see fonts-LICENSE.txt): no third-party font requests */
+@font-face{font-family:"Inter";font-style:normal;font-weight:100 900;font-display:swap;src:url(font-inter-latin-ext.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Inter";font-style:normal;font-weight:100 900;font-display:swap;src:url(font-inter-latin.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"JetBrains Mono";font-style:normal;font-weight:400;font-display:swap;src:url(font-mono-latin-ext-400.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"JetBrains Mono";font-style:normal;font-weight:400;font-display:swap;src:url(font-mono-latin-400.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"JetBrains Mono";font-style:normal;font-weight:500;font-display:swap;src:url(font-mono-latin-ext-500.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"JetBrains Mono";font-style:normal;font-weight:500;font-display:swap;src:url(font-mono-latin-500.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 /* metric-matched fallback so the web font swap does not move the layout */
 @font-face{font-family:"Inter Fallback";src:local("Arial");size-adjust:107.4%;ascent-override:90.2%;descent-override:22.5%;line-gap-override:0%}
 @font-face{font-family:"Mono Fallback";src:local("Menlo"),local("Courier New");size-adjust:100%;ascent-override:102%;descent-override:30%;line-gap-override:0%}
@@ -591,3 +598,34 @@ html.rm .hero-photo .hero-img{animation:none}
 .hero-photo .hero-in{padding-top:var(--s7);padding-bottom:var(--s7)}
 @media (max-width:700px){.hero-photo{min-height:min(80svh,40rem)}}
 @media (max-height:620px){.hero-photo{min-height:0}.hero-photo .hero-in{padding-top:var(--s5)}}
+
+/* ---- cookie consent (banner, settings dialog, policy page) ---- */
+.cc{position:fixed;z-index:60;left:var(--s4);right:var(--s4);bottom:var(--s4);max-width:46rem;margin:0 auto;background:var(--surface);color:var(--text);border:1px solid var(--line2);border-radius:var(--r);padding:var(--s4) var(--s5);box-shadow:0 12px 32px -16px rgba(0,0,0,.35);display:none}
+html.cc-ask .cc{display:block}
+.cc-t{margin:0 0 var(--s1);font:500 .72rem var(--mono);letter-spacing:.1em;text-transform:uppercase}
+.cc p{margin:0;font-size:var(--t-sm);line-height:1.55;color:var(--muted)}
+.cc p a{color:var(--text)}
+.cc-acts{display:flex;flex-wrap:wrap;gap:var(--s2);margin-top:var(--s3)}
+.cc .btn,.ccd .btn{margin:0;min-height:44px;padding:0 18px;font-size:.92rem;border-radius:var(--r)}
+.cc-acts .btn{flex:1 1 9rem}
+.ccd{width:min(34rem,calc(100vw - 2*var(--s4)));max-height:calc(100vh - 2*var(--s5));overflow:auto;background:var(--surface);color:var(--text);border:1px solid var(--line2);border-radius:var(--r);padding:var(--s5)}
+.ccd::backdrop{background:rgba(5,7,11,.55)}
+.ccd h2{margin:0 0 var(--s2);font-size:var(--t-md)}
+.ccd>p{margin:0 0 var(--s4);font-size:var(--t-sm);color:var(--muted)}
+.cc-row{display:grid;grid-template-columns:1fr auto;gap:var(--s1) var(--s4);align-items:center;padding:var(--s3) 0;border-top:1px solid var(--line)}
+.cc-row b{font-size:.98rem}
+.cc-row span.cc-d{grid-column:1/-1;font-size:var(--t-sm);color:var(--muted);line-height:1.5}
+.cc-fixed{font:500 .72rem var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.cc-sw{appearance:none;-webkit-appearance:none;position:relative;width:46px;height:26px;margin:0;border:1px solid var(--line2);border-radius:13px;background:var(--bg2);cursor:pointer;transition:background .15s}
+.cc-sw::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:var(--muted);transition:transform .15s,background .15s}
+.cc-sw:checked{background:var(--text);border-color:var(--text)}
+.cc-sw:checked::after{transform:translateX(20px);background:var(--bg)}
+.cc-sw:focus-visible,.cc .btn:focus-visible,.ccd .btn:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.cc-gpc{font-size:var(--t-sm);color:var(--muted);margin:var(--s3) 0 0}
+.ccd .cc-acts{border-top:1px solid var(--line);padding-top:var(--s4)}
+.foot .linkbtn{font:inherit;color:inherit;min-height:0;padding:10px 4px;margin:-10px -4px;letter-spacing:0}
+.cookie-table td,.cookie-table th{vertical-align:top}
+@media (max-width:480px){.cc{left:var(--s2);right:var(--s2);bottom:var(--s2);padding:var(--s4)}.cc-acts .btn{flex:1 1 calc(50% - 4px);padding:0 10px}.cc-acts .btn.ghost{flex-basis:100%}.cc p{font-size:.86rem}}
+@media (prefers-reduced-motion:reduce){.cc-sw,.cc-sw::after{transition:none}}
+.table-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.cookie-table{min-width:36rem;font-size:var(--t-sm)}
