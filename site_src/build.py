@@ -2115,6 +2115,8 @@ def main():
     w("sitemap.xml", '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
       + "".join(f"<url><loc>{E(u)}</loc>" + (f"<lastmod>{E(d)}</lastmod>" if d else "") + "</url>\n" for u, d in urls) + "</urlset>\n")
     w("robots.txt", f"User-agent: *\nAllow: /\n\nSitemap: {bu}sitemap.xml\n")
+    for key in (SRC / "static").glob("indexnow-*.txt"):  # IndexNow needs the key file at the site root
+        shutil.copy(key, out / key.name[len("indexnow-"):])
     (out / ".nojekyll").write_text("", encoding="utf-8")
     print(f"built {len(ps)} problems -> {out}" + (" (with samples)" if a.samples else ""))
 
