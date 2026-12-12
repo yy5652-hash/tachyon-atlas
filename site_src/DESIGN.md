@@ -123,3 +123,8 @@ GSAP 3.12.5 (cdnjs, home only), Lenis 1.1.13 (jsDelivr), KaTeX 0.16.9 on problem
 
 ## Update 2026-12-09 (cookie consent)
 - Bottom banner (surface, hairline, 2px radius, mono eyebrow): Reject all and Accept all are identical solid ink buttons, Customize is ghost. Settings is a native `<dialog>` with one switch (Preferences: theme across visits); nothing pre-ticked. Footer has "Cookie settings" and "Cookie policy" (cookies.html). Choice in cookie `ta_consent` (180 days); Global Privacy Control = Reject all. Other scripts: `TAConsent.has('preferences')` or the `ta:consent` event. Fonts are self-hosted, so no third-party font requests.
+
+## Update 2026-12-11 (field pages, math and mobile consent)
+- Field pages reuse the catalog cards. Status markers use cyan or theme ink: solid dots for open, improved and resolved, rings for claimed resolved and disputed, and a muted square for disproved. Every badge retains its text label.
+- KaTeX is self-hosted (pre-rendered at build time with Node). GSAP is not loaded anywhere. Formula pages load the KaTeX stylesheet normally so pre-rendered math is styled at first paint. Browser rendering is the fallback when Node cannot render the batch.
+- At 480px and below, the cookie banner keeps Reject all and Accept all in equal columns, with a text-style Customize control below them. The banner scrolls if it would exceed 40% of the viewport height.

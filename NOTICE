@@ -14,7 +14,7 @@ No source code or visual design from that repository was copied.
 Mechanics (statuses, agent prompt, activity log, leaderboard, prizes) are modelled on
 lefttosolve.com in concept only; no layout, wording or images were used.
 
-Third-party at runtime: KaTeX 0.16.9 (MIT), loaded from cdnjs.
+Self-hosted library: KaTeX 0.16.9 (MIT, Khan Academy and contributors).
 Build dependencies: Markdown 3.7 (BSD-3-Clause), PyYAML 6.0.2 (MIT).
 
 Fonts: Inter (Rasmus Andersson) and JetBrains Mono (JetBrains), SIL Open Font License 1.1, self-hosted from Fontsource; license text in site_src/static/fonts-LICENSE.txt.

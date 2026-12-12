@@ -1,4 +1,5 @@
 vendor/
+!/site_src/vendor/
 site_src/.venv/
 site/
 site_samples/

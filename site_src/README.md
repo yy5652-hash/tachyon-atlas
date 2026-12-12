@@ -39,10 +39,9 @@ current tree under that identity (dry run); `--push` really creates the branch, 
 `data/claims.json` and `data/submissions.json` are written by `tools/bot/sync.py` (Actions) and read by the build: active leases and submissions on problem pages, `api/claims.json`, `api/submissions.json`, and the leaderboard gate (points need a passing record plus a `check_passed` submission). Bad entries are skipped with a warning; `validate.py` reports them. Run the bot tests with `python3 -m unittest discover -s tools/bot`.
 
 ## Notes
-- Math is KaTeX 0.16.9 from cdnjs with SRI; if it does not load, the TeX source stays visible.
+- Math is rendered at build time in one Node call using vendored KaTeX 0.16.9. If Node is unavailable or rendering fails, the generated pages render math with self-hosted KaTeX in the browser.
 - Contributor Markdown cannot inject raw HTML; unsafe link schemes are neutralised.
 - Design direction, tokens and motion rules: `site_src/DESIGN.md` (02 TOPOLOGY).
-- Motion stack (pinned, SRI, see `LIBS` in build.py): GSAP + ScrollTrigger 3.12.5 (home only), Lenis 1.1.13 (fine-pointer desktop only), Three.js 0.159.0 (home hero only, loaded lazily after first paint).
+- GSAP is not loaded (home.js is not wired up).
 - Home hero: Canvas 2D particle-detector event display (`home.js`), crisp monochrome, still after a ~1.5 s intro (none under reduced motion).
-- To update a pinned library: change its URL in `LIBS` and `home.js`, recompute the SRI hash (`openssl dgst -sha384 -binary FILE | openssl base64 -A`).
-- Assets live in `site_src/static/`. `site/` and `site_samples/` are generated; do not edit.
+- Assets live in `site_src/static/` and the pinned libraries in `site_src/vendor/`. `site/` and `site_samples/` are generated; do not edit.

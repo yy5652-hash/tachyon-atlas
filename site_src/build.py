@@ -9,8 +9,10 @@ a single-file Python generator, client-side filtering over statically
 rendered cards -- from gokhanmergen/information-theory-problems (Apache-2.0).
 No code or design copied.
 """
-import argparse, datetime, html, json, re, shutil, sys
+import argparse, datetime, html, json, re, shutil, subprocess, sys
+from html.parser import HTMLParser
 from pathlib import Path
+from urllib.parse import urljoin
 
 import markdown
 import yaml
@@ -37,6 +39,17 @@ FIELDS = {
     "qft-math-phys": "QFT / mathematical physics", "stat-mech": "Statistical mechanics",
     "gravity-cosmology": "Gravity & cosmology", "condensed-matter": "Condensed matter",
     "optics": "Optics", "foundations": "Foundations", "other": "Other",
+}
+FIELD_INTROS = {
+    "quantum-information": "Quantum information studies how quantum systems store, transmit and process information. Its questions range from the structure of entanglement to the limits of communication and error correction.",
+    "many-body": "Many-body physics studies systems made of many interacting components. A central question is how interactions between individual particles or spins give rise to collective behavior.",
+    "qft-math-phys": "Quantum field theory describes quantum systems in terms of fields and their interactions. Mathematical physics studies the precise formulation and consequences of theories like these.",
+    "stat-mech": "Statistical mechanics connects microscopic behavior to macroscopic properties such as temperature and pressure. It also studies how systems reach equilibrium and how they change near phase transitions.",
+    "gravity-cosmology": "Gravitation studies the dynamics of spacetime and the motion of matter. Cosmology applies physical theories and observations to the structure and evolution of the universe.",
+    "condensed-matter": "Condensed matter physics studies the properties of solids and other forms of dense matter. It asks how interactions give rise to behavior such as magnetism, electrical conduction and superconductivity.",
+    "optics": "Optics studies how light propagates and interacts with matter. It covers phenomena such as interference and diffraction, as well as the quantum behavior of light.",
+    "foundations": "Foundations of physics examines the basic concepts and assumptions behind physical theories. Questions can concern how measurements are described, what a theory predicts and how its predictions relate to experiments.",
+    "other": "This section collects physics problems outside the catalog’s named fields. Some draw on more than one area of physics.",
 }
 TIERS = {
     "lean": ("Lean", "A Lean 4 proof of the frozen statement (or its negation), checked by the Lean kernel."),
@@ -251,6 +264,92 @@ def render_md(body):
     return out
 
 
+# ------------------------------------------------------------- math assets
+MATH_DELIMITERS = re.compile(r"(?<!\\)(?:\\\[(.*?)\\\]|\\\((.*?)\\\))", re.S)
+MATH_SKIP = {"head", "code", "pre", "script", "style", "textarea", "template", "noscript"}
+
+
+class PageMath(HTMLParser):
+    """Locate formula spans without reserializing the surrounding HTML (or copyable TeX)."""
+
+    def __init__(self, source):
+        super().__init__()
+        self.source = source
+        self.lines = [0] + [m.end() for m in re.finditer("\n", source)]
+        self.text_start = None
+        self.skipped = 0
+        self.spans = []
+        self.feed(source)
+        self.close()
+        self.flush_text(len(source))
+
+    def source_offset(self):
+        line, col = self.getpos()
+        return self.lines[line - 1] + col
+
+    def handle_data(self, data):
+        if not self.skipped and self.text_start is None:
+            self.text_start = self.source_offset()
+
+    def flush_text(self, end):
+        start = self.text_start
+        if start is not None:
+            for m in MATH_DELIMITERS.finditer(self.source, start, end):
+                display, inline = m.groups()
+                self.spans.append((m.start(), m.end(), (html.unescape(inline if display is None else display), display is not None)))
+            self.text_start = None
+
+    def handle_starttag(self, tag, attrs):
+        self.flush_text(self.source_offset())
+        self.skipped += tag in MATH_SKIP
+
+    def handle_endtag(self, tag):
+        self.flush_text(self.source_offset())
+        self.skipped -= tag in MATH_SKIP
+
+    def handle_comment(self, data):
+        self.flush_text(self.source_offset())
+
+    handle_decl = handle_pi = handle_comment
+
+    def replace(self, rendered):
+        chunks, last = [], 0
+        for start, end, key in self.spans:
+            chunks += [self.source[last:start], rendered[key]]
+            last = end
+        return "".join(chunks) + self.source[last:]
+
+
+def render_page_math(pages):
+    scans = {path: PageMath(page) for path, page in pages.items()}
+    keys = dict.fromkeys(key for scan in scans.values() for _, _, key in scan.spans)
+    if not keys:
+        return
+    try:
+        result = subprocess.run(
+            ["node", str(SRC / "katex_render.js")],
+            input=json.dumps([{"tex": tex, "display": display} for tex, display in keys]),
+            capture_output=True, text=True, check=True, timeout=60,
+        )
+        rendered = json.loads(result.stdout)
+        if not isinstance(rendered, list) or len(rendered) != len(keys) or not all(isinstance(x, str) for x in rendered):
+            raise ValueError("invalid response from KaTeX renderer")
+        rendered = dict(zip(keys, rendered))
+    except (OSError, subprocess.SubprocessError, ValueError) as e:
+        print(f"WARNING: KaTeX build rendering failed ({e}); using self-hosted client-side rendering.", file=sys.stderr)
+        rendered = None
+    for path, scan in scans.items():
+        if not scan.spans:
+            continue
+        assets = "../" * path.count("/") + "assets/"
+        css = f'<link rel="stylesheet" href="{assets}{av("katex/katex.min.css")}">\n'
+        page = scan.replace(rendered) if rendered is not None else scan.source
+        if rendered is None:
+            scripts = "".join(f'<script defer src="{assets}{av(s)}"></script>' for s in ("katex/katex.min.js", "math.js"))
+            page = page.replace("</body></html>", scripts + "\n</body></html>", 1)
+        pages[path] = page.replace("</head><body>", css + "</head><body>", 1)
+
+
 # ------------------------------------------------------------------ layout
 NAVS = [("list.html", "Problems"), ("submit.html", "Submit"), ("status.html", "Status"), ("connect.html", "Connect"),
         ("how-it-works.html", "How it works"), ("leaderboard.html", "Leaderboard")]
@@ -269,17 +368,6 @@ THEME_JS = ("try{var t=localStorage.getItem('theme')||sessionStorage.getItem('th
 INTRO_PRE = ("try{var d=document.documentElement;if(!window.__reduce&&!d.classList.contains('rm')&&(!sessionStorage.getItem('ta_intro')||/[?&]intro(=1|T=)/.test(location.search))"
              "&&!/[?&]intro=0/.test(location.search))d.classList.add('intro')}catch(e){}")
 
-# Pinned motion libraries (exact versions, SRI). The home hero is a plain Canvas 2D event display (no WebGL).
-LIBS = {
-    "gsap": ("https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js",
-             "sha384-g4NTh/Iv5PPU4xPyhEWqPcwtNXOvdaDI8LLnyYfyNZOjKJeYQyjzQ9X5275eBjpt"),
-}
-
-def lib_tag(k):
-    u, h = LIBS[k]
-    return f'<script defer src="{u}" integrity="{h}" crossorigin="anonymous"></script>'
-
-
 SPRITE = """<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
 <symbol id="ic-lean" viewBox="0 0 24 24"><path d="M12 3l7.5 4.3v8.4L12 20l-7.5-4.3V7.3z"/><path d="M8.5 12l2.4 2.4 4.6-4.8"/></symbol>
 <symbol id="ic-certified" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><path d="M8.4 12.3l2.5 2.5 4.8-5"/><path d="M12 1.8v2.4M12 19.8v2.4M1.8 12h2.4M19.8 12h2.4"/></symbol>
@@ -295,14 +383,6 @@ def icon(name, cls="ic"):
     return f'<svg class="{cls}" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-{name}"/></svg>'
 
 
-def async_css(href, extra=""):
-    """Non-render-blocking stylesheet: loads as print, switches to all on load; plain link inside noscript."""
-    return (f'<link rel="stylesheet" href="{href}"{extra} media="print" onload="this.media=\'all\'">'
-            f'<noscript><link rel="stylesheet" href="{href}"{extra}></noscript>')
-
-
-
-
 import hashlib
 _VER = {}
 
@@ -310,8 +390,8 @@ _VER = {}
 def av(name):
     """Asset URL suffix ?v=<content hash>, so browsers and the CDN pick up every change at once."""
     if name not in _VER:
-        f = SRC / "static" / name
-        _VER[name] = hashlib.sha256(f.read_bytes()).hexdigest()[:10] if f.exists() else "0"
+        f = next((f for f in (SRC / "static" / name, SRC / "vendor" / name) if f.is_file()), None)
+        _VER[name] = hashlib.sha256(f.read_bytes()).hexdigest()[:10] if f else "0"
     return f"{name}?v={_VER[name]}"
 
 
@@ -333,26 +413,13 @@ def consent_ui(r):
 </dialog>"""
 
 
-def layout(title, body, depth=0, active="", math=False, scripts=(), desc="", libs=(), head_extra="", path=None, root=None, noindex=False, og=None):
+def layout(title, body, depth=0, active="", scripts=(), desc="", path=None, root=None, noindex=False, og=None, structured=()):
     r = root if root is not None else "../" * depth
     nav = "".join(
         '<a href="%s%s"%s>%s</a>' % (r, h, ' aria-current="page"' if h == active else "", t) for h, t in NAVS)
-    kv = CFG["katex_version"]
-    math_head = ""
-    math_tail = ""
-    if math:
-        base = f"https://cdnjs.cloudflare.com/ajax/libs/KaTeX/{kv}"
-        math_head = (f'<link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>'
-                     + async_css(f"{base}/katex.min.css", ' integrity="sha384-n8MVd4RsNIU0tAv4ct0nTaAbDJwPJzDEaqSD1odI+WdtXRGWt2kTvGFasHpSy3SV" crossorigin="anonymous"'))
-        math_tail = (f'<script defer src="{base}/katex.min.js" integrity="sha384-XjKyOOlGwcjNTAIQHIpgOno0Hl1YQqzUOEleOLALmuqehneUG+vnGctmUb0ZY0l8" crossorigin="anonymous"></script>'
-                     f'<script defer src="{base}/contrib/auto-render.min.js" integrity="sha384-+VBxd3r6XgURycqtZ117nYw44OOcIax56Z4dCRWbxyPt0Koah1uHoK0o4+/RRE05" crossorigin="anonymous"></script>'
-                     f'<script defer src="{r}assets/math.js"></script>')
     sc = "".join(f'<script defer src="{r}assets/{av(s)}"></script>' for s in scripts)
-    libtags = "".join(lib_tag(k) for k in libs)
-    if libs:
-        head_extra += '<link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>'
     zh = f'<span class="zh" lang="zh-Hans">{E(NAME_ZH)}</span>' if NAME_ZH else ""
-    full_title = f"{title} · {NAME}" if title else NAME
+    full_title = f"{NAME}: open physics problems with checkable results" if active == "index.html" else f"{title} · {NAME}"
     bu = CFG.get("base_url", "")
     d = E(desc or CFG["tagline"])
     seo = ""
@@ -378,7 +445,7 @@ def layout(title, body, depth=0, active="", math=False, scripts=(), desc="", lib
 <meta name="theme-color" content="#05070b" media="(prefers-color-scheme: dark)"><meta name="theme-color" content="#f4f6f9" media="(prefers-color-scheme: light)">
 <script>{THEME_JS}</script>
 <link rel="preload" href="{r}assets/font-inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="{r}assets/{av('style.css')}">{math_head}{head_extra}
+<link rel="stylesheet" href="{r}assets/{av('style.css')}">{''.join(ld_json(item) for item in structured)}
 </head><body>
 {SPRITE}
 <a class="skip" href="#main">Skip to content</a>
@@ -394,18 +461,44 @@ def layout(title, body, depth=0, active="", math=False, scripts=(), desc="", lib
 <p class="foot-links"><a href="{r}start.html">Get a problem</a> · <a href="{r}programs.html">Programs</a> · <a href="{r}prizes.html">Prizes</a> · <a href="{r}records.html">Verification log</a> · <a href="{r}contributing.html">Contribute</a> · <a href="{r}sources.html">Sources</a> · <a href="{r}contact.html">Contact</a> · <a href="{r}cookies.html">Cookie policy</a> · <button type="button" class="linkbtn" data-cc="open">Cookie settings</button> · <a href="{r}join.txt">join.txt</a> · <a href="{r}admin.html">Maintainers</a> · <a rel="noopener" href="{GH}">GitHub</a></p>
 </div></footer>
 {consent_ui(r)}
-{libtags}<script defer src="{r}assets/{av('app.js')}"></script><script defer src="{r}assets/{av('share.js')}"></script><script defer src="{r}assets/{av('fx.js')}"></script><script defer src="{r}assets/{av('consent.js')}"></script>{sc}{math_tail}
+<script defer src="{r}assets/{av('app.js')}"></script><script defer src="{r}assets/{av('share.js')}"></script><script defer src="{r}assets/{av('fx.js')}"></script><script defer src="{r}assets/{av('consent.js')}"></script>{sc}
 </body></html>"""
 
 
-def crumbs(*items):
-    """Mono breadcrumb. items: (label, href or None); last one is the current page."""
+def ld_json(item):
+    data = json.dumps({"@context": "https://schema.org", **item}, ensure_ascii=False).replace("</", "<\\/")
+    return f'<script type="application/ld+json">{data}</script>'
+
+
+def public_base():
+    return safe_url(CFG.get("base_url"))
+
+
+def item_list(ps):
+    base = public_base()
+    if not base:
+        return ()
+    urls = [f"{base}problems/{p['id']}.html" for p in ps if p["kind"] != "warmup"]
+    return ({"@type": "ItemList", "itemListElement": [
+        {"@type": "ListItem", "position": i, "url": url} for i, url in enumerate(urls, 1)
+    ]},)
+
+
+def crumbs(*items, root=None):
+    """Use the same (label, site-relative path) pairs for the visible trail and JSON-LD."""
+    if root is None:
+        root = "../" * items[-1][1].count("/")
     out = []
     for i, (lab, href) in enumerate(items):
         last = i == len(items) - 1
         cur = ' aria-current="page"' if last else ""
-        out.append(f'<li{cur}>' + (f'<a href="{href}">{E(lab)}</a>' if href and not last else f'<span>{E(lab)}</span>') + '</li>')
-    return f'<ol class="crumbs" aria-label="Breadcrumb">{"".join(out)}</ol>'
+        out.append(f'<li{cur}>' + (f'<a href="{E(root + href)}">{E(lab)}</a>' if not last else f'<span>{E(lab)}</span>') + '</li>')
+    base = public_base()
+    structured = ld_json({"@type": "BreadcrumbList", "itemListElement": [
+        {"@type": "ListItem", "position": i, "name": label, "item": urljoin(base, path)}
+        for i, (label, path) in enumerate(items, 1)
+    ]}) if base else ""
+    return f'<ol class="crumbs" aria-label="Breadcrumb">{"".join(out)}</ol>{structured}'
 
 
 def page_head(items, title, lede="", coord=""):
@@ -593,7 +686,7 @@ def page_record(r, problem, warm):
     facts.append(f'Evidence SHA-256 <code>{E(str((r.get("evidence") or {}).get("sha256", ""))[:16])}…</code>' + (f' (<a rel="noopener" href="{E(eu)}">file</a>)' if eu else ""))
     facts.append(f'Checked by {E(method_of(r))}; checker {E(str((r.get("checker") or {}).get("id", "")))} {E(str((r.get("checker") or {}).get("version", "")))}')
     plink = f'<a href="../problems/{E(r["problem_id"])}.html">{E(title)}</a>'
-    body = f"""<div class="wrap prose rec-page">{crumbs(("Atlas", "../index.html"), ("Verification log", "../records.html"), (r["id"], None))}
+    body = f"""<div class="wrap prose rec-page">{crumbs(("Atlas", "index.html"), ("Verification log", "records.html"), (r["id"], f"r/{r['id']}.html"))}
 <p class="rec-badge rec-{head[1]}">{head[0]}{" warm-up" if warm and v == "pass" else ""}</p>
 <h1>{E(title)}</h1>
 <p class="page-lede">Record <b>{E(r["id"])}</b> · {E(dstr(r["date"]))} · submission {E(r.get("submission_id", ""))}{' · a known result used to test the pipeline' if warm else ''}</p>
@@ -662,7 +755,13 @@ def page_home(ps, warm=(), claims=(), recs=()):
 <li class="rv"><b>Submit</b> what the contract asks. Automatic checks run in public CI.</li>
 <li class="rv"><b>Track</b> it on the <a href="status.html">status page</a>. A record is written for every outcome.</li></ol></section>
 </div>"""
-    return layout("", body, 0, "index.html", scripts=("assign.js",), desc=f"Tachyon Atlas lists {len(ps)} open problems in physics. Get one in a click, hand it to your agent, submit; a result counts only when its check passes.")
+    site = public_base()
+    structured = (
+        {"@type": "WebSite", "name": NAME, "url": site},
+        {"@type": "Organization", "name": NAME, "url": site, "logo": site + "assets/apple-touch-icon.png"},
+    ) if site else ()
+    return layout("", body, 0, "index.html", scripts=("assign.js",),
+                  desc=f"Open physics problems with checkable results. Browse {len(ps)} problems on Tachyon Atlas, each with a public verification contract.", structured=structured)
 
 
 def page_status(claims=(), bot_subs=(), recs=(), titles=None):
@@ -679,7 +778,7 @@ def page_status(claims=(), bot_subs=(), recs=(), titles=None):
     ev.sort(key=lambda e: str(e[0]), reverse=True)
     rows = "".join(f'<li><time datetime="{E(str(t))}">{E(str(t)[:10])}</time><span>{a}</span><a class="muted small" href="status.html?id={E(i)}">{b}</a></li>' for t, a, b, i in ev[:25])
     feed = f'<ol class="feed">{rows}</ol>' if rows else '<p class="empty">No activity yet.</p>'
-    body = f"""<div class="wrap prose status">{page_head([("Atlas", "index.html"), ("Status", None)], "Status", "Follow a claim or a submission: enter the issue number or the ID the bot gave you.")}
+    body = f"""<div class="wrap prose status">{page_head([("Atlas", "index.html"), ("Status", "status.html")], "Status", "Follow a claim or a submission: enter the issue number or the ID the bot gave you.")}
 <form class="status-form" id="status-form" role="search" onsubmit="return false"><label for="sid" class="sr">Issue number or ID</label>
 <input id="sid" type="search" inputmode="text" autocomplete="off" placeholder="e.g. 7, SUB-0003 or CLM-0002"><button type="submit" class="btn" id="status-go">Show status</button></form>
 <div id="status-out" aria-live="polite"></div>
@@ -692,7 +791,7 @@ def page_status(claims=(), bot_subs=(), recs=(), titles=None):
 def page_submit(ps):
     auto = [p for p in ps if p["checker_ready"]]
     opts = "".join(f'<option value="{E(p["id"])}">{E(p["title"])}{" (auto-checked)" if p["checker_ready"] else ""}</option>' for p in sorted(ps, key=lambda p: p["title"].lower()))
-    body = f"""<div class="wrap prose submit">{page_head([("Atlas", "index.html"), ("Submit", None)], "Submit a result", "Everything goes through GitHub, in public. Pick your problem to see its exact steps, or read the two routes below.")}
+    body = f"""<div class="wrap prose submit">{page_head([("Atlas", "index.html"), ("Submit", "submit.html")], "Submit a result", "Everything goes through GitHub, in public. Pick your problem to see its exact steps, or read the two routes below.")}
 <form class="status-form" onsubmit="var v=document.getElementById('sp').value;if(v)location.href='problems/'+v+'.html#agent';return false"><label for="sp" class="sr">Your problem</label>
 <select id="sp" class="pick"><option value="">Choose your problem…</option>{opts}</select><button type="submit" class="btn">Show its steps</button></form>
 <div class="routes">
@@ -721,7 +820,7 @@ def page_start(ps, claims=()):
     free = any(x["held"] == 0 for x in pool)
     lede = ("Get an open problem with an automatic check, and a prompt for your agent."
             if free else "Every recommended problem has someone on it right now, so one click picks one of them anyway: several people may work on a problem at once. A prompt for your agent is ready.")
-    body = f"""<div class="wrap prose start">{page_head([("Atlas", "index.html"), ("Get a problem", None)], "Get a problem", lede)}
+    body = f"""<div class="wrap prose start">{page_head([("Atlas", "index.html"), ("Get a problem", "start.html")], "Get a problem", lede)}
 <p class="cta"><button type="button" class="btn btn-xl" id="as-go">Give me a problem</button> <a class="textlink" href="list.html">Choose one myself {icon("arrow")}</a></p>
 {assign_box(pool)}
 <h2>What happens next</h2>
@@ -749,7 +848,11 @@ def page_list(ps, warm=()):
         warm_html = ('<section class="band warm-band" id="warmup"><div class="band-h"><h2>Warm-up: known results</h2></div>'
                      '<p class="muted">Known results used to try the pipeline end to end. They are not open problems and are not counted above; credit for them is shown separately on the leaderboard.</p>'
                      '<ul class="cards">' + "".join(card(p, rv=False) for p in warm) + '</ul></section>')
-    body = f"""<div class="wrap">{page_head([("Atlas", "index.html"), ("Problems", None)], "Problems", '<a href="start.html">Get a random problem</a>')}
+    present_fields = {p["field"] for p in (*ps, *warm)}
+    field_links = "".join(f'<li><a href="fields/{key}.html">{E(label)}</a></li>' for key, label in FIELDS.items() if key in present_fields)
+    field_nav = f'<nav class="field-links" aria-label="Browse by field"><b>Browse by field</b><ul>{field_links}</ul></nav>' if field_links else ""
+    body = f"""<div class="wrap">{page_head([("Atlas", "index.html"), ("Problems", "list.html")], "Problems", '<a href="start.html">Get a random problem</a>')}
+{field_nav}
 <form class="filters" id="filters" role="search" aria-label="Filter problems" onsubmit="return false">
 <div class="f-main"><label class="f-search"><span class="sr">Search</span><input type="search" id="q" placeholder="Search title, tag or field" autocomplete="off" aria-label="Search problems"></label>
 <div class="seg scope" role="group" aria-label="Show" data-key="scope"><button type="button" data-v="rec" aria-pressed="false">Recommended <span class="n">{nrec}</span></button><button type="button" data-v="ready" aria-pressed="false">Automatic check <span class="n">{nready}</span></button><button type="button" data-v="" aria-pressed="true">All <span class="n">{n}</span></button></div>
@@ -763,7 +866,29 @@ def page_list(ps, warm=()):
 <p id="none" class="empty" hidden>No problem matches these filters.</p>
 <noscript><p class="muted">Filtering needs JavaScript; the full list is shown above.</p></noscript>
 {warm_html}</div>"""
-    return layout("Problems", body, 0, "list.html", scripts=("list.js",), desc=f"Browse {n} open physics problems by field, status and verification tier. Each entry states what counts as a result and how it will be checked.")
+    return layout("Problems", body, 0, "list.html", scripts=("list.js",), desc=f"Browse {n} open physics problems by field, status and verification tier. Each entry states what counts as a result and how it will be checked.", structured=item_list(ps))
+
+
+def page_field(key, ps):
+    title, path = FIELDS[key], f"fields/{key}.html"
+    items = [("Atlas", "index.html"), ("Problems", "list.html"), (title, path)]
+    body = (f'<div class="wrap">{page_head(items, title, E(FIELD_INTROS[key]))}'
+            f'<ul class="cards">{"".join(card(p, r="../") for p in ps)}</ul></div>')
+    return layout(title, body, 1, "list.html", desc=f"{title} problems on Tachyon Atlas. Browse their status and how a result is checked.",
+                  path=path, structured=item_list(ps))
+
+
+def problem_description(p, limit=158):
+    text = (f"{p['title']}: {STATUSES[p['status']].lower()} {FIELDS[p['field']].lower()} problem; "
+            f"{REQ[p['verification']].lower()}. {p['contract']}")
+    text = re.sub(r"\\[a-zA-Z]+\*?|\\[()\[\]]|[${}`\\]", "", text)
+    text = " ".join(text.split())
+    if len(text) <= limit:
+        return text
+    prefix = text[:limit - 1]
+    if not text[limit - 1].isspace():
+        prefix = prefix.rpartition(" ")[0]
+    return prefix.rstrip() + "…"
 
 
 def page_problem(p, claims=(), bot_subs=(), score=None, recs=()):
@@ -874,7 +999,7 @@ def page_problem(p, claims=(), bot_subs=(), score=None, recs=()):
                         'Two maintainers review it, then a record is written.</li>')
     warm_banner = ('<p class="note warm-note"><b>Warm-up.</b> A known result used to test the pipeline end to end. It is not an open problem and is counted separately.</p>' if p["kind"] == "warmup" else "")
     body = f"""<div class="wrap prob">
-{crumbs(("Atlas", r + "index.html"), ("Problems", r + "list.html"), (FIELDS[p['field']], r + "list.html?field=" + p['field']), (pid, None))}
+{crumbs(("Atlas", "index.html"), ("Problems", "list.html"), (FIELDS[p['field']], f"fields/{p['field']}.html"), (pid, f"problems/{pid}.html"))}
 <div class="prob-grid">
 <header class="prob-head"><h1>{E(p['title'])}</h1>
 <div class="meta meta-top">{badge(p['status'])}{req_chip(p)}{tags}</div>
@@ -922,7 +1047,8 @@ def page_problem(p, claims=(), bot_subs=(), score=None, recs=()):
 {share_box(f"{CANON}problems/{pid}.html", problem_share_text(p), "Share this problem")}
 </div></div>
 </div>"""
-    return layout(p["title"], body, 1, "list.html", math=True, og=f"problems/{pid}.og.png", desc=f"{p['title']}: {STATUSES[p['status']].lower()} {FIELDS[p['field']].lower()} problem; {REQ[p['verification']].lower()}. " + re.sub(r"\s+", " ", str(p['contract']))[:110].rstrip() + "...", path=f"problems/{pid}.html")
+    return layout(p["title"], body, 1, "list.html", og=f"problems/{pid}.og.png", desc=problem_description(p),
+                  path=f"problems/{pid}.html", noindex=p["kind"] == "warmup")
 
 
 def verified_by_text(p):
@@ -971,7 +1097,7 @@ def page_leaderboard(ps, recs=(), subs=()):
                   f'<tbody>{prow}</tbody></table></div>')
     rules = ("<details class=\"rules\"><summary>Scoring rules</summary><p>Points come only from the verification log and are bound to one submission: a problem earns its points when a passing record (same protocol version as the problem now, bound to a CI run) references a <em>check passed</em> submission, the problem is resolved or disproved, its credit names that submission and the credited person is among the record&rsquo;s contributors. A pass under an older protocol version does not count. "
              "Activity-log entries earn nothing. <b>Warm-ups</b> are known results used to test the pipeline: credited in their own column, never adding open-problem points.</p></details>")
-    body = f"""<div class="wrap prose">{page_head([("Atlas", "index.html"), ("Leaderboard", None)], "Leaderboard", "Points come only from verified results.")}{inner}{rules}</div>"""
+    body = f"""<div class="wrap prose">{page_head([("Atlas", "index.html"), ("Leaderboard", "leaderboard.html")], "Leaderboard", "Points come only from verified results.")}{inner}{rules}</div>"""
     return layout("Leaderboard", body, 0, "leaderboard.html", desc="Who has settled problems on Tachyon Atlas. Points count only for credited problems that reached a resolved or disproved state under their contract.")
 
 
@@ -988,7 +1114,7 @@ def page_prizes(ps):
 <p><b>{E(pr['amount'])}</b>, offered by {E(pr['offered_by'])}. <a rel="noopener" href="{E(u)}">Official page</a></p>
 <p class="muted">{E(pr.get('rules', ''))}</p></li>"""
         inner = f'<ul class="cards">{items}</ul><p class="muted">Prize terms belong to whoever offers them. Check the official page before relying on any amount.</p>'
-    return layout("Prizes", f'<div class="wrap prose">{page_head([("Atlas", "index.html"), ("Prizes", None)], "Prizes", "Only prizes that someone has really offered and that can be checked at a public link.", f"{len(pz):03d} LISTED")}{inner}</div>', 0, "prizes.html", desc="Prizes offered for open physics problems, each with a public link to the official terms. Currently lists only verifiable prizes; none are invented.")
+    return layout("Prizes", f'<div class="wrap prose">{page_head([("Atlas", "index.html"), ("Prizes", "prizes.html")], "Prizes", "Only prizes that someone has really offered and that can be checked at a public link.", f"{len(pz):03d} LISTED")}{inner}</div>', 0, "prizes.html", desc="Prizes offered for open physics problems, each with a public link to the official terms. Currently lists only verifiable prizes; none are invented.")
 
 
 def page_how():
@@ -996,7 +1122,7 @@ def page_how():
     sts = "".join(f"<li><b>{badge(k)}</b> {STATUS_NOTES[k]}</li>" for k in STATUSES)
     subs = "".join(f"<li><b>{E(v)}</b> {SUB_NOTES[k]}</li>" for k, v in SUB_STATUSES.items())
     claims = "".join(f"<tr><th scope=row>{tier_chip(k)}</th><td>{c}</td><td>{n}</td></tr>" for k, (c, n) in CLAIMS.items())
-    body = f"""<div class="wrap prose">{page_head([("Atlas", "index.html"), ("How it works", None)], "How it works", "Take a problem, deliver what its contract asks, and let a check decide. Labels say what is required, not what is done.", "PROTOCOL v1")}
+    body = f"""<div class="wrap prose">{page_head([("Atlas", "index.html"), ("How it works", "how-it-works.html")], "How it works", "Take a problem, deliver what its contract asks, and let a check decide. Labels say what is required, not what is done.", "PROTOCOL v1")}
 <ol class="steps"><li><b>Choose a problem.</b> Each entry has a frozen statement, a contract and an estimated difficulty.</li>
 <li><b>Claim it.</b> Open a claim issue: a 7-day lease, renewed by a <code>/heartbeat</code> comment. The bot acknowledges it and the lease shows on the problem page. Or just read and work.</li>
 <li><b>Submit.</b> Open a submission issue that links your evidence. See <a href="contributing.html">Contribute</a>.</li>
@@ -1079,7 +1205,7 @@ SUB_NOTES = {
 
 
 def page_contrib():
-    body = f"""<div class="wrap prose">{page_head([("Atlas", "index.html"), ("Contribute", None)], "Contribute", f'Everything runs through public GitHub issues and pull requests, so people and agents follow the same visible process. Repository: <a rel="noopener" href="{GH}">github.com/yy5652-hash/tachyon-atlas</a>.', "ISSUES + PULL REQUESTS")}
+    body = f"""<div class="wrap prose">{page_head([("Atlas", "index.html"), ("Contribute", "contributing.html")], "Contribute", f'Everything runs through public GitHub issues and pull requests, so people and agents follow the same visible process. Repository: <a rel="noopener" href="{GH}">github.com/yy5652-hash/tachyon-atlas</a>.', "ISSUES + PULL REQUESTS")}
 <h2>Work on a problem</h2>
 <ol><li><b>Claim.</b> Open a <a rel="noopener" href="{GH}/issues/new?template=claim.yml">claim issue</a>. A claim is a lease of 7 days; one account holds at most {MAX_CLAIMS} at once. Renew it by commenting <code>/heartbeat</code>; it expires without one. End it with <code>/release</code> and your failed routes. The bot replies on the issue; see <a href="connect.html#cli">the gh CLI examples</a>.</li>
 <li><b>Submit.</b> For a problem with an <b>automatic check</b>, open a pull request that adds or replaces only the submission file (a Lean solution or a certificate; the problem page says where). A first pull request from a fork may wait until a maintainer approves the run; then <code>verify</code> runs by itself. When it is green, open a <a rel="noopener" href="{GH}/issues/new?template=submission.yml">submission issue</a> with the pull request in the Commit field. For other problems, link your evidence and commit in the same form. State plainly what you checked and what you did not.</li>
@@ -1119,11 +1245,11 @@ def page_sources(ps):
         rows += f'<section class="srcbox"><h3>{E(n)}</h3><p>License(s): {E(", ".join(sorted(v["lic"])))}</p><ul>{links}</ul></section>'
     if not rows:
         rows = '<p class="empty">No problems loaded.</p>'
-    body = f"""<div class="wrap prose">{page_head([("Atlas", "index.html"), ("Sources", None)], "Sources and licenses", "Generated from each problem's <code>source</code> field. “link-only” means we paraphrase and link without reusing the source text.", f"{len(g):03d} SOURCES")}
+    body = f"""<div class="wrap prose">{page_head([("Atlas", "index.html"), ("Sources", "sources.html")], "Sources and licenses", "Generated from each problem's <code>source</code> field. “link-only” means we paraphrase and link without reusing the source text.", f"{len(g):03d} SOURCES")}
 <div class="src-grid">{rows}</div>
 <h2>Software and ideas</h2><ul>
 <li><a rel="noopener" href="https://github.com/gokhanmergen/information-theory-problems">information-theory-problems</a> (Apache-2.0): one Markdown file per problem and a static generator; ideas only, see the NOTICE file.</li>
-<li><a rel="noopener" href="https://katex.org">KaTeX</a> (MIT), loaded from cdnjs for math.</li></ul></div>"""
+<li><a rel="noopener" href="https://katex.org">KaTeX</a> (<a href="assets/katex/LICENSE">MIT</a>) is self-hosted.</li></ul></div>"""
     return layout("Sources and licenses", body, 0, "sources.html", desc="Where each Tachyon Atlas problem comes from, with the original entry and the license that applies to any reused text.")
 
 
@@ -1291,7 +1417,7 @@ def page_records(recs, ids, warm=frozenset(), titles=None):
                 f'<label><span class="fl">Problem</span><select id="r-problem"><option value="">All problems</option>{popts}</select></label></form>'
                 '<p id="r-count" class="result-count" role="status" aria-live="polite"></p>')
         inner = filt + f'<div class="tablewrap"><table id="rtable" class="rtable"><thead><tr><th>Record</th><th>Date</th><th>Problem</th><th>Outcome</th></tr></thead><tbody>{rows}</tbody></table></div><p id="r-none" class="empty" hidden>No record matches these filters.</p>'
-    body = f"""<div class="wrap prose">{page_head([("Atlas", "index.html"), ("Verification log", None)], "Verification log", "Every logged check, pass or fail. Open a record for its pull request, commit, job and evidence.")}
+    body = f"""<div class="wrap prose">{page_head([("Atlas", "index.html"), ("Verification log", "records.html")], "Verification log", "Every logged check, pass or fail. Open a record for its pull request, commit, job and evidence.")}
 {inner}
 <p class="muted small">Machine-readable: <a href="api/records.json">api/records.json</a> · format: <a href="verify/RECORD_SCHEMA.md">RECORD_SCHEMA.md</a></p></div>"""
     return layout("Verification log", body, 0, "records.html", scripts=("records.js",), desc="Public log of verification records on Tachyon Atlas, with every outcome: pass, fail, error or inconclusive.")
@@ -1316,7 +1442,7 @@ def page_connect(nrec=0):
     ]
     items = "".join(f"<li><b>{n}</b><span>{t}</span></li>" for n, t in tools)
     cli_html = "".join(f'<h3>{E(t)}</h3><pre class="cli"><code>{E(c)}</code></pre><p class="muted small"><b>Bot reply.</b> {E(r)}</p>' for t, c, r in cli_blocks())
-    body = f"""<div class="wrap prose">{page_head([("Atlas", "index.html"), ("Connect your agent", None)], "Connect your agent", "Paste this into your agent chat. It gets the rules, the catalog and how to claim a problem.")}
+    body = f"""<div class="wrap prose">{page_head([("Atlas", "index.html"), ("Connect your agent", "connect.html")], "Connect your agent", "Paste this into your agent chat. It gets the rules, the catalog and how to claim a problem.")}
 <section class="agent connect-box" aria-label="Agent prompt">
 <p class="prompt-line"><code>{E(prompt)}</code></p>
 <textarea id="prompt" readonly rows="1" class="sr" aria-hidden="true" tabindex="-1">{E(prompt)}</textarea>
@@ -1354,13 +1480,12 @@ def page_cookies():
         ("ta_last", "sessionStorage, first party", "Strictly necessary", "\u201cGive me a problem\u201d avoids showing you the same problem twice in a row.", "Until the tab closes"),
     ]
     third = [
-        ("cdnjs.cloudflare.com", "GSAP (home page) and KaTeX (problem pages) script and style files", "Home and problem pages", "No cookies. Files are pinned by version and integrity hash."),
         ("api.github.com", "Live claim status read from the public issue tracker", "Status page", "No cookies; sent without credentials."),
         ("Cloudflare (tachyonatlas.com)", "Delivery and security for the whole site", "All pages", "No cookies today. If Cloudflare's bot protection challenges a visitor it may set a strictly necessary security cookie such as __cf_bm or cf_clearance (up to 30 minutes / 1 year)."),
     ]
     srows = "".join(f"<tr><th scope=\"row\"><code>{E(a)}</code></th><td>{E(b)}</td><td>{E(c)}</td><td>{E(d)}</td><td>{E(e)}</td></tr>" for a, b, c, d, e in store)
     trows = "".join(f"<tr><th scope=\"row\">{E(a)}</th><td>{E(b)}</td><td>{E(c)}</td><td class=\"muted\">{E(d)}</td></tr>" for a, b, c, d in third)
-    body = f"""<div class="wrap prose">{page_head([("Atlas", "index.html"), ("Cookie policy", None)], "Cookie policy", "What this site stores in your browser, and why.", "COOKIES")}
+    body = f"""<div class="wrap prose">{page_head([("Atlas", "index.html"), ("Cookie policy", "cookies.html")], "Cookie policy", "What this site stores in your browser, and why.", "COOKIES")}
 <p>Tachyon Atlas runs no analytics, advertising or tracking. It writes one cookie (your cookie choice) and a few browser-storage keys that make the site work. Remembering your theme between visits is the only optional item and needs your permission. Fonts are served from this site, not from a third party.</p>
 <p><button type="button" class="btn ghost" data-cc="open">Change cookie settings</button></p>
 <h2 id="stored">What we store</h2>
@@ -1386,7 +1511,7 @@ def page_contact():
     if em:
         rows.append(("Anything else, or private matters", f'<a href="mailto:{E(em)}">{E(em)}</a>', "Email reaches the maintainers. We usually reply within a few days."))
     items = "".join(f"<tr><th scope=\"row\">{E(a)}</th><td>{b}</td><td class=\"muted\">{E(c)}</td></tr>" for a, b, c in rows)
-    body = f"""<div class="wrap prose">{page_head([("Atlas", "index.html"), ("Contact", None)], "Contact", "How to reach the maintainers.", "CONTACT")}
+    body = f"""<div class="wrap prose">{page_head([("Atlas", "index.html"), ("Contact", "contact.html")], "Contact", "How to reach the maintainers.", "CONTACT")}
 <table class="contact-table"><thead><tr><th scope="col">For</th><th scope="col">Where</th><th scope="col">Notes</th></tr></thead><tbody>{items}</tbody></table>
 <p class="muted small">Please do not send unpublished results by email: results are judged only through the public submission path, so everyone sees the same evidence.</p></div>"""
     return layout("Contact", body, 0, "contact.html", desc="Contact the Tachyon Atlas maintainers: questions in GitHub Discussions, bugs in issues, private security reports" + (", or email." if em else "."))
@@ -1431,7 +1556,7 @@ def page_programs(ps):
                  f'<p>{E(line)}</p><p class="muted small">{E(tags)}</p><ul class="cards">{items}</ul></section>')
     rest = len(ps) - len(used)
     tt = "".join(f"<li><b>{E(a)}</b><span>{E(b)}</span></li>" for a, b in TASK_TYPES)
-    body = f"""<div class="wrap prose">{page_head([("Atlas", "index.html"), ("Programs", None)], "Programs", "Three groups of existing problems that share methods. This is a catalog grouping, not new research.", f"{len(PROGRAMS)} PROGRAMS")}
+    body = f"""<div class="wrap prose">{page_head([("Atlas", "index.html"), ("Programs", "programs.html")], "Programs", "Three groups of existing problems that share methods. This is a catalog grouping, not new research.", f"{len(PROGRAMS)} PROGRAMS")}
 <h2>Task types</h2>
 <ul class="plain tool-list">{tt}</ul>
 <p><b>Known-result formalization is counted separately from open-problem progress.</b> Checking a published result adds to the verification log but never marks an open problem as improved or resolved. Neither count has any entries yet. A separate <a href="list.html#warmup">warm-up</a> known result exists only to test the verification pipeline.</p>
@@ -1588,7 +1713,7 @@ def admin_data(ps, claims, subs, recs, disputes, proposals, digest_files=()):
 def page_admin(data):
     s = data["sections"]
     slot = lambda key, title, extra="": f'<section class="adm-sec"><h2>{title}</h2>{extra}<div data-slot="{key}">{s[key]}</div></section>'
-    body = f"""<div class="wrap prose adm">{page_head([("Atlas", "index.html"), ("Maintainers", None)], "Maintainers", "Progress at a glance, built from the repository's <code>data/</code>, <code>records/</code> and <code>api/</code> files when the site was deployed. This page is not indexed and not in the main menu.", "DASHBOARD")}
+    body = f"""<div class="wrap prose adm">{page_head([("Atlas", "index.html"), ("Maintainers", "admin.html")], "Maintainers", "Progress at a glance, built from the repository's <code>data/</code>, <code>records/</code> and <code>api/</code> files when the site was deployed. This page is not indexed and not in the main menu.", "DASHBOARD")}
 <p class="note">All of this is public: it comes from GitHub issues and files in the repository. No private data is shown. Generated <time id="adm-gen" datetime="{E(data['generated'])}">{E(data['generated'])}</time>; the page checks <a href="api/admin.json">api/admin.json</a> every minute and updates itself after a newer deploy, so you do not need to reload. Guide: <a rel="noopener" href="{GH}/blob/main/MAINTAINERS.md">MAINTAINERS.md</a>.</p>
 <div data-slot="counts">{s['counts']}</div>
 {slot('links', 'Links')}
@@ -1894,15 +2019,29 @@ def main():
     scores = scoring.evaluate(allp, recs, bot_subs)
     warm = [p for p in allp if p["kind"] == "warmup"]
     ps = [p for p in allp if p["kind"] == "open"]    # open problems: the counts, lists, programs and prizes use these
+    by_field = {key: [p for p in allp if p["field"] == key] for key in FIELDS}
+    by_field = {key: group for key, group in by_field.items() if group}
     if out.exists():
         shutil.rmtree(out)
     (out / "problems").mkdir(parents=True)
     (out / "assets").mkdir()
     for f in (SRC / "static").iterdir():
         shutil.copy(f, out / "assets" / f.name)
-    w = lambda name, s: (out / name).write_text(s, encoding="utf-8")
+    shutil.copytree(SRC / "vendor" / "katex", out / "assets" / "katex")
+
+    html_pages = {}
+
+    def w(name, content):
+        if name.endswith(".html"):
+            html_pages[name] = content
+        else:
+            (out / name).write_text(content, encoding="utf-8")
+
     w("index.html", page_home(ps, warm, claims, recs)); w("start.html", page_start(ps, claims)); w("submit.html", page_submit(ps)); w("status.html", page_status(claims, bot_subs, recs, {p["id"]: p["title"] for p in allp}))
     w("list.html", page_list(ps, warm))
+    (out / "fields").mkdir()
+    for key, group in by_field.items():
+        w(f"fields/{key}.html", page_field(key, group))
     w("leaderboard.html", page_leaderboard(allp, recs, bot_subs)); w("prizes.html", page_prizes(ps))
     w("how-it-works.html", page_how()); w("contributing.html", page_contrib()); w("contact.html", page_contact()); w("cookies.html", page_cookies())
     w("sources.html", page_sources(ps))
@@ -1959,17 +2098,22 @@ def main():
     bu = CFG["base_url"]
     rp = re.sub(r"^https?://[^/]+", "", bu)      # "/tachyon-atlas/": root-relative, works from any depth
     nf = f"""<div class="wrap nf"><p class="coord nf-c" aria-hidden="true">ERR 404 / OFF CHART</p>
-{crumbs(("Atlas", rp + "index.html"), ("Not found", None))}
+{crumbs(("Atlas", "index.html"), ("Not found", "404.html"), root=rp)}
 <h1>This page is off the chart.</h1>
 <p class="page-lede">The address does not match any entry. It may have moved, or the link is mistyped.</p>
 <p class="cta"><a class="btn" href="{rp}list.html">Browse problems</a> <a class="btn ghost" href="{rp}index.html">Home</a></p>
 <svg class="nf-art" viewBox="0 0 400 120" aria-hidden="true" focusable="false"><path d="M0 60h400M200 0v120"/><circle cx="200" cy="60" r="38"/><circle cx="200" cy="60" r="3" class="fill"/><path d="M0 26C90 26 150 44 190 56M0 94C90 94 150 76 190 64"/></svg></div>"""
     w("404.html", layout("Page not found", nf, 0, "", root=rp, noindex=True, desc="Page not found."))
+    render_page_math(html_pages)
+    for path, page in html_pages.items():
+        (out / path).write_text(page, encoding="utf-8")
     pages = ["", "list.html", "programs.html", "connect.html", "records.html", "leaderboard.html", "prizes.html", "how-it-works.html", "contributing.html", "sources.html", "contact.html", "cookies.html", "start.html", "status.html", "submit.html"]
-    today = max(p["updated"] for p in ps)
-    urls = [(bu + pg, today) for pg in pages] + [(f"{bu}problems/{p['id']}.html", p["updated"]) for p in allp]
+    latest = max((p["updated"] for p in allp), default="")
+    urls = [(bu + pg, latest) for pg in pages]
+    urls += [(f"{bu}fields/{key}.html", max(p["updated"] for p in group)) for key, group in by_field.items()]
+    urls += [(f"{bu}problems/{p['id']}.html", p["updated"]) for p in ps]
     w("sitemap.xml", '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-      + "".join(f"<url><loc>{E(u)}</loc><lastmod>{d}</lastmod></url>\n" for u, d in urls) + "</urlset>\n")
+      + "".join(f"<url><loc>{E(u)}</loc>" + (f"<lastmod>{E(d)}</lastmod>" if d else "") + "</url>\n" for u, d in urls) + "</urlset>\n")
     w("robots.txt", f"User-agent: *\nAllow: /\n\nSitemap: {bu}sitemap.xml\n")
     (out / ".nojekyll").write_text("", encoding="utf-8")
     print(f"built {len(ps)} problems -> {out}" + (" (with samples)" if a.samples else ""))
